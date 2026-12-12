@@ -5,6 +5,7 @@
 package db
 
 import (
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +18,15 @@ type Absence struct {
 	EndDate      *time.Time
 	Note         string
 	CreatedAt    time.Time
+}
+
+type AuditLog struct {
+	ID      uuid.UUID
+	At      time.Time
+	UserID  *uuid.UUID
+	Action  string
+	Ip      *netip.Addr
+	Details []byte
 }
 
 type Character struct {

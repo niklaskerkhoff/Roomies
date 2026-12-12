@@ -37,6 +37,9 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	return &Store{Queries: db.New(pool), pool: pool}, nil
 }
 
+// Pool gives direct access for statements that are not part of Queries.
+func (s *Store) Pool() *pgxpool.Pool { return s.pool }
+
 // Close releases all connections.
 func (s *Store) Close() { s.pool.Close() }
 

@@ -1,6 +1,7 @@
 // Command server runs the Roomies API and serves the PWA.
 //
-// Subcommands: serve (default), healthcheck, seed, gen-vapid.
+// Subcommands: serve (default), healthcheck, gen-vapid and admin; development builds also
+// have seed.
 package main
 
 import (
@@ -12,7 +13,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the runtime image has no zoneinfo
@@ -23,30 +23,27 @@ import (
 	"roomies/internal/maintenance"
 	"roomies/internal/notify"
 	"roomies/internal/realtime"
-	"roomies/internal/seed"
 	"roomies/internal/store"
 )
 
+// commands are the subcommands of the binary. Other files of this package add theirs.
+var commands = map[string]func(ctx context.Context, args []string) error{
+	"serve":       serve,
+	"healthcheck": healthcheck,
+	"gen-vapid":   genVAPID,
+}
+
 func main() {
-	cmd := "serve"
+	name, args := "serve", []string(nil)
 	if len(os.Args) > 1 {
-		cmd = os.Args[1]
+		name, args = os.Args[1], os.Args[2:]
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	var err error
-	switch cmd {
-	case "serve":
-		err = serve(ctx)
-	case "healthcheck":
-		err = healthcheck(ctx)
-	case "seed":
-		err = runSeed(ctx)
-	case "gen-vapid":
-		err = genVAPID()
-	default:
-		err = fmt.Errorf("unknown command %q", cmd)
+	err := fmt.Errorf("unknown command %q", name)
+	if run, ok := commands[name]; ok {
+		err = run(ctx, args)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -54,7 +51,7 @@ func main() {
 	}
 }
 
-func serve(ctx context.Context) error {
+func serve(ctx context.Context, _ []string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -118,7 +115,7 @@ func serve(ctx context.Context) error {
 }
 
 // genVAPID prints a new key pair in .env format.
-func genVAPID() error {
+func genVAPID(context.Context, []string) error {
 	public, private, err := notify.GenerateVAPIDKeys()
 	if err != nil {
 		return err
@@ -127,33 +124,8 @@ func genVAPID() error {
 	return nil
 }
 
-// runSeed creates the demo household. The demo users have a public password, so this is
-// refused in production.
-func runSeed(ctx context.Context) error {
-	cfg, err := config.Load()
-	if err != nil {
-		return err
-	}
-	if cfg.Production() {
-		return errors.New("seed is only available with APP_ENV=development")
-	}
-	st, err := store.Open(ctx, cfg.DatabaseURL)
-	if err != nil {
-		return err
-	}
-	defer st.Close()
-	if err := st.Migrate(ctx); err != nil {
-		return err
-	}
-	if err := seed.Run(ctx, st, time.Now()); err != nil {
-		return err
-	}
-	fmt.Printf("Created the demo household. Log in as %s with the password %q.\n", strings.Join(seed.Emails, ", "), seed.Password)
-	return nil
-}
-
 // healthcheck is used by the container HEALTHCHECK because the image has no shell.
-func healthcheck(ctx context.Context) error {
+func healthcheck(ctx context.Context, _ []string) error {
 	addr := os.Getenv("LISTEN_ADDR")
 	if addr == "" {
 		addr = ":8080"

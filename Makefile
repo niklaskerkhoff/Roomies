@@ -55,13 +55,14 @@ check-gen: gen ## Fail if generated code is not up to date
 test: test-go test-web ## Run all unit and integration tests
 
 test-go: need-go $(if $(TEST_DATABASE_URL),db) ## Go tests with a real Postgres
-	cd backend && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" go test -race ./...
+	cd backend && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" go test -race -tags dev ./...
 
 test-web: deps ## Vitest
 	pnpm test
 
 lint: need-go deps ## go vet, golangci-lint, eslint, tsc
-	cd backend && go vet ./... && $(GOLANGCI_LINT) run ./...
+	cd backend && go vet -tags dev ./... && $(GOLANGCI_LINT) run ./...
+	@cd backend && ! go list -deps ./cmd/server | grep internal/seed || { echo "the demo data must not be part of the production binary"; exit 1; }
 	pnpm lint && pnpm typecheck
 
 fmt: need-go ## Format Go code
@@ -72,7 +73,7 @@ migrate-new: need-go ## Create a migration: make migrate-new name=add_foo
 	cd backend && go tool goose -dir migrations -s create $(name) sql
 
 seed: need-go db ## Create the demo household in the dev database
-	@cd backend && $(DEV_ENV) go run ./cmd/server seed
+	@cd backend && $(DEV_ENV) go run -tags dev ./cmd/server seed
 
 vapid: need-go ## Generate VAPID keys for Web Push
 	@cd backend && go run ./cmd/server gen-vapid

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +14,9 @@ import (
 	"roomies/internal/store"
 	"roomies/internal/store/db"
 )
+
+// NormalizeEmail returns the form in which addresses are stored and compared.
+func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
 // ResetLinkLifetime is how long a reset link works that a user asked for.
 const ResetLinkLifetime = time.Hour

@@ -1,3 +1,5 @@
+//go:build dev
+
 // Package seed creates a demo household for local development.
 package seed
 

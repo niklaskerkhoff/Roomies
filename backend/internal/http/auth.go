@@ -4,9 +4,12 @@ import (
 	"context"
 	"net/http"
 	"net/mail"
-	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
+	"roomies/internal/account"
+	"roomies/internal/audit"
 	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
@@ -36,6 +39,9 @@ func (s *Server) Register(ctx context.Context, req api.RegisterRequestObject) (a
 		}
 		user, err := q.CreateUser(ctx, db.CreateUserParams{ID: store.NewID(), Email: email, PasswordHash: hash, DisplayName: name})
 		if err != nil {
+			return err
+		}
+		if err := s.audit(ctx, q, audit.Registered, user.ID, nil); err != nil {
 			return err
 		}
 		res, err = s.startSession(ctx, q, user, req.Body.Transport)
@@ -75,9 +81,12 @@ func (s *Server) mayRegister(ctx context.Context, q *db.Queries, inviteToken str
 // Login implements POST /auth/login.
 func (s *Server) Login(ctx context.Context, req api.LoginRequestObject) (api.LoginResponseObject, error) {
 	wrong := newProblem(http.StatusUnauthorized, "invalid_credentials")
-	user, err := s.store.GetUserByEmail(ctx, normalizeEmail(req.Body.Email))
+	user, err := s.store.GetUserByEmail(ctx, account.NormalizeEmail(req.Body.Email))
 	if store.IsNotFound(err) {
 		auth.VerifyNothing(req.Body.Password)
+		if err := s.audit(ctx, s.store.Queries, audit.LoginFailed, uuid.Nil, nil); err != nil {
+			return nil, err
+		}
 		return nil, wrong
 	} else if err != nil {
 		return nil, err
@@ -85,9 +94,19 @@ func (s *Server) Login(ctx context.Context, req api.LoginRequestObject) (api.Log
 	if ok, err := auth.VerifyPassword(user.PasswordHash, req.Body.Password); err != nil {
 		return nil, err
 	} else if !ok {
+		if err := s.audit(ctx, s.store.Queries, audit.LoginFailed, user.ID, nil); err != nil {
+			return nil, err
+		}
 		return nil, wrong
 	}
-	res, err := s.startSession(ctx, s.store.Queries, user, req.Body.Transport)
+	var res api.SessionStartedJSONResponse
+	err = s.store.InTx(ctx, func(q *db.Queries) error {
+		if err := s.audit(ctx, q, audit.LoginSucceeded, user.ID, nil); err != nil {
+			return err
+		}
+		res, err = s.startSession(ctx, q, user, req.Body.Transport)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -191,14 +210,12 @@ func (s *Server) cookie(token string, maxAge int) *string {
 }
 
 func cleanEmail(email string) (string, error) {
-	email = normalizeEmail(email)
+	email = account.NormalizeEmail(email)
 	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email || len(email) > 254 {
 		return "", newProblem(http.StatusBadRequest, "invalid_email")
 	}
 	return email, nil
 }
-
-func normalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
 func toUser(u db.User) api.User {
 	return api.User{Id: u.ID, Email: u.Email, DisplayName: u.DisplayName}

@@ -12,6 +12,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"roomies/internal/account"
+	"roomies/internal/audit"
 	"roomies/internal/auth"
 	"roomies/internal/http/api"
 	"roomies/internal/realtime"
@@ -65,6 +66,9 @@ func (s *Server) ChangePassword(ctx context.Context, req api.ChangePasswordReque
 		if err := q.DeleteResetTokens(ctx, sess.user.ID); err != nil {
 			return err
 		}
+		if err := s.audit(ctx, q, audit.PasswordChanged, sess.user.ID, nil); err != nil {
+			return err
+		}
 		return q.RenewSession(ctx, db.RenewSessionParams{ID: sess.id, TokenHash: tokenHash, ExpiresAt: expires, Now: now})
 	})
 	if err != nil {
@@ -91,6 +95,9 @@ func (s *Server) ChangeEmail(ctx context.Context, req api.ChangeEmailRequestObje
 		if user, err = q.UpdateEmail(ctx, db.UpdateEmailParams{ID: sess.user.ID, Email: email}); err != nil {
 			return err
 		}
+		if err := s.audit(ctx, q, audit.EmailChanged, user.ID, nil); err != nil {
+			return err
+		}
 		return q.DeleteResetTokens(ctx, user.ID) // sent to the old address
 	})
 	if store.IsUniqueViolation(err) {
@@ -112,8 +119,10 @@ func (s *Server) DeleteAccount(ctx context.Context, req api.DeleteAccountRequest
 	}
 	var households []uuid.UUID
 	err = s.store.InTx(ctx, func(q *db.Queries) error {
-		households, err = account.Delete(ctx, q, sess.user.ID, s.now())
-		return err
+		if households, err = account.Delete(ctx, q, sess.user.ID, s.now()); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, audit.AccountDeleted, sess.user.ID, nil)
 	})
 	if errors.Is(err, account.ErrSoleAdmin) {
 		return nil, newProblem(http.StatusConflict, "sole_admin")
@@ -170,7 +179,14 @@ func (s *Server) RevokeOtherSessions(ctx context.Context, _ api.RevokeOtherSessi
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.store.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: sess.user.ID, Keep: sess.id}); err != nil {
+	err = s.store.InTx(ctx, func(q *db.Queries) error {
+		n, err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: sess.user.ID, Keep: sess.id})
+		if err != nil {
+			return err
+		}
+		return s.audit(ctx, q, audit.OtherSessionsRevoked, sess.user.ID, map[string]any{"count": n})
+	})
+	if err != nil {
 		return nil, err
 	}
 	return api.RevokeOtherSessions204Response{}, nil

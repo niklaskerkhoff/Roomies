@@ -83,6 +83,20 @@ Back up the database with:
 docker compose exec -T db pg_dump -U roomies roomies | gzip > roomies.sql.gz
 ```
 
+### Alpha operations
+
+Roomies cannot send e-mails yet, so the operator helps users on the server. These commands are
+temporary and will be removed once mail delivery exists:
+
+```bash
+docker compose exec app /server admin reset-link anna@example.com      # link for a new password, valid 24 h
+docker compose exec app /server admin revoke-sessions anna@example.com # sign a user out everywhere
+docker compose exec app /server admin list-users                       # accounts, last login, households
+```
+
+Pass a reset link on over a channel that you know belongs to that person: whoever opens it first
+owns the account. All commands are recorded in the table `audit_log`.
+
 ### Notifications on iPhone and iPad
 
 iOS supports web push from version 16.4 on, and only for apps on the home screen: open Roomies in

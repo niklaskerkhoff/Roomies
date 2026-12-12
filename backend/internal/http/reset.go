@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"roomies/internal/account"
+	"roomies/internal/audit"
 	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
@@ -40,12 +41,19 @@ func (s *Server) GetConfig(ctx context.Context, _ api.GetConfigRequestObject) (a
 // RequestPasswordReset implements POST /auth/password-reset/request. Neither the response
 // nor its timing reveal whether the address is known.
 func (s *Server) RequestPasswordReset(ctx context.Context, req api.RequestPasswordResetRequestObject) (api.RequestPasswordResetResponseObject, error) {
-	if s.reset != nil {
-		email := normalizeEmail(req.Body.Email)
+	user, err := s.store.GetUserByEmail(ctx, account.NormalizeEmail(req.Body.Email))
+	known := err == nil
+	if !known && !store.IsNotFound(err) {
+		return nil, err
+	}
+	if err := s.audit(ctx, s.store.Queries, audit.PasswordResetRequested, user.ID, nil); err != nil {
+		return nil, err
+	}
+	if known && s.reset != nil {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), resetDeliveryTimeout)
 			defer cancel()
-			if err := s.deliverReset(ctx, email); err != nil {
+			if err := s.deliverReset(ctx, user); err != nil {
 				slog.ErrorContext(ctx, "delivering a password reset failed", "err", err)
 			}
 		}()
@@ -53,15 +61,9 @@ func (s *Server) RequestPasswordReset(ctx context.Context, req api.RequestPasswo
 	return api.RequestPasswordReset202Response{}, nil
 }
 
-func (s *Server) deliverReset(ctx context.Context, email string) error {
-	user, err := s.store.GetUserByEmail(ctx, email)
-	if store.IsNotFound(err) {
-		return nil
-	} else if err != nil {
-		return err
-	}
+func (s *Server) deliverReset(ctx context.Context, user db.User) error {
 	var token string
-	err = s.store.InTx(ctx, func(q *db.Queries) error {
+	err := s.store.InTx(ctx, func(q *db.Queries) (err error) {
 		token, err = account.NewResetToken(ctx, q, s.tokens, user.ID, s.now(), account.ResetLinkLifetime)
 		return err
 	})
@@ -104,6 +106,9 @@ func (s *Server) ResetPassword(ctx context.Context, req api.ResetPasswordRequest
 			return err
 		}
 		if _, err := q.DeleteUserSessions(ctx, user.ID); err != nil {
+			return err
+		}
+		if err := s.audit(ctx, q, audit.PasswordResetUsed, user.ID, nil); err != nil {
 			return err
 		}
 		res, err = s.startSession(ctx, q, user, req.Body.Transport)

@@ -1,3 +1,5 @@
+//go:build dev
+
 package seed_test
 
 import (

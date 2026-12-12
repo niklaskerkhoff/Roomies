@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
+	"roomies/internal/audit"
 	"roomies/internal/http/api"
 	"roomies/internal/realtime"
 	"roomies/internal/schedule"
@@ -171,7 +172,7 @@ func (s *Server) UpdateMember(ctx context.Context, req api.UpdateMemberRequestOb
 		if admins == 0 {
 			return newProblem(http.StatusConflict, "last_admin")
 		}
-		return nil
+		return s.auditMember(ctx, q, a, m, role, leftAt)
 	})
 	if err != nil {
 		return nil, err
@@ -187,6 +188,21 @@ func (s *Server) UpdateMember(ctx context.Context, req api.UpdateMemberRequestOb
 		}
 	}
 	return nil, errNotFound
+}
+
+// auditMember records what an admin changed about a membership.
+func (s *Server) auditMember(ctx context.Context, q *db.Queries, a access, m db.Membership, role api.Role, leftAt *time.Time) error {
+	if string(role) != m.Role {
+		details := map[string]any{"household": m.HouseholdID, "membership": m.ID, "from": m.Role, "to": role}
+		if err := s.audit(ctx, q, audit.RoleChanged, a.user.ID, details); err != nil {
+			return err
+		}
+	}
+	if day := func(t *time.Time) string { return or(t, time.Time{}).Format(time.DateOnly) }; day(leftAt) != day(m.LeftAt) {
+		details := map[string]any{"household": m.HouseholdID, "membership": m.ID, "leftAt": datePtr(leftAt)}
+		return s.audit(ctx, q, audit.MoveOutChanged, a.user.ID, details)
+	}
+	return nil
 }
 
 // CreateInvite implements POST /households/{hid}/invites.

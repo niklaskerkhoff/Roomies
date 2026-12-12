@@ -5,17 +5,22 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"roomies/internal/account"
+	"roomies/internal/audit"
 	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
 	"roomies/internal/notify"
 	"roomies/internal/realtime"
 	"roomies/internal/store"
+	"roomies/internal/store/db"
 	"roomies/internal/web"
 )
 
@@ -100,6 +105,7 @@ func limitBody(next http.Handler) http.Handler {
 
 // clientInfo describes where a request comes from.
 type clientInfo struct {
+	ip        netip.Addr
 	userAgent string // shortened
 }
 
@@ -107,9 +113,22 @@ type clientKey struct{}
 
 func withClient(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), clientKey{}, clientInfo{userAgent: shortUserAgent(r.UserAgent())})
+		ctx := context.WithValue(r.Context(), clientKey{}, clientInfo{ip: peerIP(r), userAgent: shortUserAgent(r.UserAgent())})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func peerIP(r *http.Request) netip.Addr {
+	addr, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return netip.Addr{}
+	}
+	return addr.Addr().Unmap()
+}
+
+// audit records a security relevant event of the current request.
+func (s *Server) audit(ctx context.Context, q *db.Queries, action audit.Action, user uuid.UUID, details map[string]any) error {
+	return audit.Log(ctx, q, s.now(), audit.Entry{Action: action, UserID: user, IP: client(ctx).ip, Details: details})
 }
 
 func client(ctx context.Context) clientInfo {
