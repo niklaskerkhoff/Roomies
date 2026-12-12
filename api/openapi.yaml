@@ -1,0 +1,46 @@
+openapi: 3.1.0
+info:
+  title: Roomies API
+  version: 0.1.0
+  description: |
+    Single source of truth for the Roomies HTTP API.
+
+    Errors use RFC 9457 problem details (`application/problem+json`). The `code`
+    member is a stable machine-readable identifier that clients map to a translation.
+
+    Realtime events are delivered over a WebSocket at `/api/v1/ws?household={hid}`
+    (not part of this document because OpenAPI cannot describe it).
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Liveness and database check
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
