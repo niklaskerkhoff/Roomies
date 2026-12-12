@@ -68,3 +68,5 @@ func inRange(field string, v, lo, hi int) error {
 	}
 	return nil
 }
+
+func ptr[T any](v T) *T { return &v }

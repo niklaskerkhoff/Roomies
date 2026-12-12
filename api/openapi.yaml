@@ -149,6 +149,156 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CharacterConfig' } } } }
         default: { $ref: '#/components/responses/Problem' }
+
+  # --- absences -----------------------------------------------------------------
+  /api/v1/households/{hid}/absences:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: listAbsences
+      tags: [absences]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Absence' } } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createAbsence
+      tags: [absences]
+      summary: Add an absence, for oneself or (admin) for somebody else
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AbsenceCreate' } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Absence' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/absences/{aid}:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/aid' }]
+    patch:
+      operationId: updateAbsence
+      tags: [absences]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AbsencePatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Absence' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteAbsence
+      tags: [absences]
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+
+  # --- rooms --------------------------------------------------------------------
+  /api/v1/households/{hid}/rooms:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: listRooms
+      tags: [rooms]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Room' } } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createRoom
+      tags: [rooms]
+      summary: Add a room (admin)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RoomCreate' } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Room' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/rooms/{rid}:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/rid' }]
+    patch:
+      operationId: updateRoom
+      tags: [rooms]
+      summary: Edit or reorder a room (admin)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RoomPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Room' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteRoom
+      tags: [rooms]
+      summary: Delete a room (admin), its tasks stay without a room
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+
+  # --- tasks --------------------------------------------------------------------
+  /api/v1/households/{hid}/tasks:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: All tasks with computed state, without completed one-off tasks
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Task' } } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Create a task (admin)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TaskCreate' } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/tasks/{tid}:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/tid' }]
+    get:
+      operationId: getTask
+      tags: [tasks]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      summary: Edit a task (admin)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TaskPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteTask
+      tags: [tasks]
+      summary: Delete a task (admin), past completions stay in the history
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/tasks/{tid}/complete:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/tid' }]
+    post:
+      operationId: completeTask
+      tags: [tasks]
+      summary: Mark a task as done by oneself or another member
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CompleteRequest' } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Completion' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/completions:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: listCompletions
+      tags: [tasks]
+      summary: History, newest first
+      parameters:
+        - { name: before, in: query, description: The `nextBefore` value of the previous page, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CompletionPage' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/completions/{cid}/undo:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/cid' }]
+    post:
+      operationId: undoCompletion
+      tags: [tasks]
+      summary: Undo a completion within 24 hours (doer or admin)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Completion' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/stats:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: getStats
+      tags: [tasks]
+      summary: Completions and balances per member
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Stats' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   # <paths>
 security:
   - cookie: []
@@ -161,6 +311,10 @@ components:
     hid: { name: hid, in: path, required: true, description: Household id, schema: { type: string, format: uuid } }
     mid: { name: mid, in: path, required: true, description: Membership id, schema: { type: string, format: uuid } }
     token: { name: token, in: path, required: true, description: Invite token, schema: { type: string } }
+    aid: { name: aid, in: path, required: true, description: Absence id, schema: { type: string, format: uuid } }
+    rid: { name: rid, in: path, required: true, description: Room id, schema: { type: string, format: uuid } }
+    tid: { name: tid, in: path, required: true, description: Task id, schema: { type: string, format: uuid } }
+    cid: { name: cid, in: path, required: true, description: Completion id, schema: { type: string, format: uuid } }
     # <parameters>
   responses:
     Problem:
@@ -260,7 +414,7 @@ components:
         timezone: { type: string }
     Household:
       type: object
-      required: [id, name, timezone, today, members]
+      required: [id, name, timezone, today, members, rooms]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -270,9 +424,10 @@ components:
           type: array
           description: All members including former ones (`active` is false), in order of joining
           items: { $ref: '#/components/schemas/Member' }
+        rooms: { type: array, items: { $ref: '#/components/schemas/Room' } }
     Member:
       type: object
-      required: [id, userId, displayName, role, joinedAt, leftAt, active, character]
+      required: [id, userId, displayName, role, joinedAt, leftAt, active, character, absence]
       properties:
         id: { type: string, format: uuid }
         userId: { type: string, format: uuid }
@@ -283,6 +438,9 @@ components:
         active: { type: boolean }
         character:
           oneOf: [{ $ref: '#/components/schemas/CharacterConfig' }, { type: 'null' }]
+        absence:
+          description: The current absence, null while the member is at home
+          oneOf: [{ $ref: '#/components/schemas/Absence' }, { type: 'null' }]
     MemberPatch:
       type: object
       properties:
@@ -321,4 +479,161 @@ components:
         top: { type: integer, minimum: 0, maximum: 99 }
         bottom: { type: integer, minimum: 0, maximum: 99 }
         accessory: { type: [integer, 'null'], minimum: 0, maximum: 99 }
+
+    # --- absences ---
+    Absence:
+      type: object
+      required: [id, memberId, startDate, endDate, note]
+      properties:
+        id: { type: string, format: uuid }
+        memberId: { type: string, format: uuid }
+        startDate: { type: string, format: date, description: First day away }
+        endDate: { type: [string, 'null'], format: date, description: Day of return (exclusive), null if open-ended }
+        note: { type: string }
+    AbsenceCreate:
+      type: object
+      required: [startDate]
+      properties:
+        memberId: { type: string, format: uuid, description: Defaults to the own membership }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, 'null'], format: date }
+        note: { type: string, maxLength: 200 }
+    AbsencePatch:
+      type: object
+      properties:
+        startDate: { type: string, format: date }
+        endDate: { type: [string, 'null'], format: date }
+        note: { type: string, maxLength: 200 }
+
+    # --- rooms ---
+    RoomTemplate: { type: string, enum: [kitchen, bathroom, living, hallway, bedroom, balcony, generic] }
+    Room:
+      type: object
+      required: [id, name, template, sortOrder]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        template: { $ref: '#/components/schemas/RoomTemplate' }
+        sortOrder: { type: integer }
+    RoomCreate:
+      type: object
+      required: [name, template]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        template: { $ref: '#/components/schemas/RoomTemplate' }
+    RoomPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        template: { $ref: '#/components/schemas/RoomTemplate' }
+        sortOrder: { type: integer }
+
+    # --- tasks ---
+    TaskKind: { type: string, enum: [recurring, one_off] }
+    Task:
+      type: object
+      required: [id, roomId, title, description, kind, intervalDays, effortWeight, points, pointsDeadlineHours, active,
+                 participantIds, createdAt, lastCompletedAt, lastCompletedBy, dueDate, overdue, nextAssigneeId, balances]
+      properties:
+        id: { type: string, format: uuid }
+        roomId: { type: [string, 'null'], format: uuid }
+        title: { type: string }
+        description: { type: string }
+        kind: { $ref: '#/components/schemas/TaskKind' }
+        intervalDays: { type: [integer, 'null'], description: Null for one-off tasks }
+        effortWeight: { type: number, format: double }
+        points: { type: integer }
+        pointsDeadlineHours: { type: [integer, 'null'] }
+        active: { type: boolean }
+        participantIds: { type: array, description: Empty if all members take part, items: { type: string, format: uuid } }
+        createdAt: { type: string, format: date-time }
+        lastCompletedAt: { type: [string, 'null'], format: date-time }
+        lastCompletedBy: { type: [string, 'null'], format: uuid }
+        dueDate: { type: [string, 'null'], format: date, description: Null for one-off tasks }
+        overdue: { type: boolean }
+        nextAssigneeId: { type: [string, 'null'], format: uuid }
+        balances: { type: array, description: Rotation balances of the active members, items: { $ref: '#/components/schemas/Balance' } }
+    Balance:
+      type: object
+      required: [memberId, balance]
+      properties:
+        memberId: { type: string, format: uuid }
+        balance: { type: number, format: double, description: 'Positive: ahead, negative: owing' }
+    TaskCreate:
+      type: object
+      required: [title, kind]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 1000 }
+        roomId: { type: [string, 'null'], format: uuid }
+        kind: { $ref: '#/components/schemas/TaskKind' }
+        intervalDays: { type: [integer, 'null'], minimum: 1, maximum: 365, description: Required for recurring tasks }
+        effortWeight: { type: number, format: double, minimum: 0.1, maximum: 10, default: 1 }
+        points: { type: integer, minimum: 0, maximum: 1000, default: 0 }
+        pointsDeadlineHours: { type: [integer, 'null'], minimum: 1, maximum: 8760 }
+        participantIds: { type: array, items: { type: string, format: uuid } }
+    TaskPatch:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 1000 }
+        roomId: { type: [string, 'null'], format: uuid }
+        intervalDays: { type: integer, minimum: 1, maximum: 365 }
+        effortWeight: { type: number, format: double, minimum: 0.1, maximum: 10 }
+        points: { type: integer, minimum: 0, maximum: 1000 }
+        pointsDeadlineHours: { type: [integer, 'null'], minimum: 1, maximum: 8760 }
+        active: { type: boolean }
+        participantIds: { type: array, items: { type: string, format: uuid } }
+    CompleteRequest:
+      type: object
+      properties:
+        doerId: { type: string, format: uuid, description: Defaults to the own membership }
+    Completion:
+      type: object
+      required: [id, taskId, taskTitle, memberId, assigneeId, completedAt, pointsAwarded, undone, canUndo]
+      properties:
+        id: { type: string, format: uuid }
+        taskId: { type: string, format: uuid }
+        taskTitle: { type: string }
+        memberId: { type: string, format: uuid, description: Who did it }
+        assigneeId: { type: [string, 'null'], format: uuid, description: Whose turn it was }
+        completedAt: { type: string, format: date-time }
+        pointsAwarded: { type: integer }
+        undone: { type: boolean }
+        canUndo: { type: boolean, description: Whether the current user may undo it now }
+    CompletionPage:
+      type: object
+      required: [items, nextBefore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Completion' } }
+        nextBefore: { type: [string, 'null'], format: uuid }
+    Stats:
+      type: object
+      required: [members, tasks]
+      properties:
+        members: { type: array, items: { $ref: '#/components/schemas/MemberStats' } }
+        tasks: { type: array, description: Recurring tasks, items: { $ref: '#/components/schemas/TaskStats' } }
+    MemberStats:
+      type: object
+      required: [memberId, completions, share, effort]
+      properties:
+        memberId: { type: string, format: uuid }
+        completions: { type: integer }
+        share: { type: number, format: double, description: Part of all completions between 0 and 1 }
+        effort: { type: number, format: double, description: Sum of the effort weights of the completed tasks }
+    TaskStats:
+      type: object
+      required: [taskId, title, members]
+      properties:
+        taskId: { type: string, format: uuid }
+        title: { type: string }
+        members:
+          type: array
+          items:
+            type: object
+            required: [memberId, completions, balance]
+            properties:
+              memberId: { type: string, format: uuid }
+              completions: { type: integer }
+              balance: { type: number, format: double }
     # <schemas>

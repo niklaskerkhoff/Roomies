@@ -10,11 +10,30 @@ import (
 	"github.com/google/uuid"
 )
 
+type Absence struct {
+	ID           uuid.UUID
+	MembershipID uuid.UUID
+	StartDate    time.Time
+	EndDate      *time.Time
+	Note         string
+	CreatedAt    time.Time
+}
+
 type Character struct {
 	ID           uuid.UUID
 	MembershipID uuid.UUID
 	Config       []byte
 	UpdatedAt    time.Time
+}
+
+type Completion struct {
+	ID                   uuid.UUID
+	TaskID               uuid.UUID
+	MembershipID         uuid.UUID
+	AssigneeMembershipID *uuid.UUID
+	CompletedAt          time.Time
+	PointsAwarded        int32
+	UndoneAt             *time.Time
 }
 
 type Household struct {
@@ -45,6 +64,15 @@ type Membership struct {
 	CreatedAt   time.Time
 }
 
+type Room struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Name        string
+	Template    string
+	SortOrder   int32
+	CreatedAt   time.Time
+}
+
 type Session struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
@@ -52,6 +80,27 @@ type Session struct {
 	Kind      string
 	ExpiresAt time.Time
 	CreatedAt time.Time
+}
+
+type Task struct {
+	ID                  uuid.UUID
+	HouseholdID         uuid.UUID
+	RoomID              *uuid.UUID
+	Title               string
+	Description         string
+	Kind                string
+	IntervalDays        *int32
+	EffortWeight        float64
+	Points              int32
+	PointsDeadlineHours *int32
+	Active              bool
+	CreatedAt           time.Time
+	DeletedAt           *time.Time
+}
+
+type TaskParticipant struct {
+	TaskID       uuid.UUID
+	MembershipID uuid.UUID
 }
 
 type User struct {

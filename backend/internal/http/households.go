@@ -88,13 +88,21 @@ func (s *Server) household(ctx context.Context, id uuid.UUID) (api.Household, er
 	if err != nil {
 		return api.Household{}, err
 	}
+	rooms, err := s.rooms(ctx, id)
+	if err != nil {
+		return api.Household{}, err
+	}
 	return api.Household{
-		Id: id, Name: a.household.Name, Timezone: a.household.Timezone, Today: date(a.today.Time()), Members: members,
+		Id: id, Name: a.household.Name, Timezone: a.household.Timezone, Today: date(a.today.Time()), Members: members, Rooms: rooms,
 	}, nil
 }
 
 func (s *Server) members(ctx context.Context, a access) ([]api.Member, error) {
 	rows, err := s.store.ListMembers(ctx, a.household.ID)
+	if err != nil {
+		return nil, err
+	}
+	absences, err := s.store.ListAbsences(ctx, a.household.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -112,6 +120,7 @@ func (s *Server) members(ctx context.Context, a access) ([]api.Member, error) {
 		members[i] = api.Member{
 			Id: m.ID, UserId: m.UserID, DisplayName: r.DisplayName, Role: api.Role(m.Role),
 			JoinedAt: date(m.JoinedAt), LeftAt: null(datePtr(m.LeftAt)), Active: activeOn(m, a.today), Character: character,
+			Absence: null(currentAbsence(absences, m.ID, a.today)),
 		}
 	}
 	return members, nil

@@ -44,7 +44,7 @@ func TestHouseholdIsolation(t *testing.T) {
 		f.anonymous().fails(method, path, body, 401, "unauthenticated")
 		checked++
 	}
-	if checked < 6 {
+	if checked < 20 {
 		t.Fatalf("only %d operations checked, is the spec layout still matched?", checked)
 	}
 }

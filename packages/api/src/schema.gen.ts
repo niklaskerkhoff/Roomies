@@ -227,6 +227,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/households/{hid}/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        get: operations["listAbsences"];
+        put?: never;
+        /** Add an absence, for oneself or (admin) for somebody else */
+        post: operations["createAbsence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/absences/{aid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Absence id */
+                aid: components["parameters"]["aid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteAbsence"];
+        options?: never;
+        head?: never;
+        patch: operations["updateAbsence"];
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        get: operations["listRooms"];
+        put?: never;
+        /** Add a room (admin) */
+        post: operations["createRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/rooms/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Room id */
+                rid: components["parameters"]["rid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a room (admin), its tasks stay without a room */
+        delete: operations["deleteRoom"];
+        options?: never;
+        head?: never;
+        /** Edit or reorder a room (admin) */
+        patch: operations["updateRoom"];
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        /** All tasks with computed state, without completed one-off tasks */
+        get: operations["listTasks"];
+        put?: never;
+        /** Create a task (admin) */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/tasks/{tid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Task id */
+                tid: components["parameters"]["tid"];
+            };
+            cookie?: never;
+        };
+        get: operations["getTask"];
+        put?: never;
+        post?: never;
+        /** Delete a task (admin), past completions stay in the history */
+        delete: operations["deleteTask"];
+        options?: never;
+        head?: never;
+        /** Edit a task (admin) */
+        patch: operations["updateTask"];
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/tasks/{tid}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Task id */
+                tid: components["parameters"]["tid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a task as done by oneself or another member */
+        post: operations["completeTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        /** History, newest first */
+        get: operations["listCompletions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/completions/{cid}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Completion id */
+                cid: components["parameters"]["cid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a completion within 24 hours (doer or admin) */
+        post: operations["undoCompletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        /** Completions and balances per member */
+        get: operations["getStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -308,6 +520,7 @@ export interface components {
             today: string;
             /** @description All members including former ones (`active` is false), in order of joining */
             members: components["schemas"]["Member"][];
+            rooms: components["schemas"]["Room"][];
         };
         Member: {
             /** Format: uuid */
@@ -325,6 +538,8 @@ export interface components {
             leftAt: string | null;
             active: boolean;
             character: components["schemas"]["CharacterConfig"] | null;
+            /** @description The current absence, null while the member is at home */
+            absence: components["schemas"]["Absence"] | null;
         };
         MemberPatch: {
             role?: components["schemas"]["Role"];
@@ -359,6 +574,203 @@ export interface components {
             bottom: number;
             accessory: number | null;
         };
+        Absence: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            memberId: string;
+            /**
+             * Format: date
+             * @description First day away
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Day of return (exclusive)
+             */
+            endDate: string | null;
+            note: string;
+        };
+        AbsenceCreate: {
+            /**
+             * Format: uuid
+             * @description Defaults to the own membership
+             */
+            memberId?: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate?: string | null;
+            note?: string;
+        };
+        AbsencePatch: {
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string | null;
+            note?: string;
+        };
+        /** @enum {string} */
+        RoomTemplate: "kitchen" | "bathroom" | "living" | "hallway" | "bedroom" | "balcony" | "generic";
+        Room: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            template: components["schemas"]["RoomTemplate"];
+            sortOrder: number;
+        };
+        RoomCreate: {
+            name: string;
+            template: components["schemas"]["RoomTemplate"];
+        };
+        RoomPatch: {
+            name?: string;
+            template?: components["schemas"]["RoomTemplate"];
+            sortOrder?: number;
+        };
+        /** @enum {string} */
+        TaskKind: "recurring" | "one_off";
+        Task: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            roomId: string | null;
+            title: string;
+            description: string;
+            kind: components["schemas"]["TaskKind"];
+            /** @description Null for one-off tasks */
+            intervalDays: number | null;
+            /** Format: double */
+            effortWeight: number;
+            points: number;
+            pointsDeadlineHours: number | null;
+            active: boolean;
+            /** @description Empty if all members take part */
+            participantIds: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastCompletedAt: string | null;
+            /** Format: uuid */
+            lastCompletedBy: string | null;
+            /**
+             * Format: date
+             * @description Null for one-off tasks
+             */
+            dueDate: string | null;
+            overdue: boolean;
+            /** Format: uuid */
+            nextAssigneeId: string | null;
+            /** @description Rotation balances of the active members */
+            balances: components["schemas"]["Balance"][];
+        };
+        Balance: {
+            /** Format: uuid */
+            memberId: string;
+            /**
+             * Format: double
+             * @description Positive: ahead, negative: owing
+             */
+            balance: number;
+        };
+        TaskCreate: {
+            title: string;
+            description?: string;
+            /** Format: uuid */
+            roomId?: string | null;
+            kind: components["schemas"]["TaskKind"];
+            /** @description Required for recurring tasks */
+            intervalDays?: number | null;
+            /**
+             * Format: double
+             * @default 1
+             */
+            effortWeight?: number;
+            /** @default 0 */
+            points?: number;
+            pointsDeadlineHours?: number | null;
+            participantIds?: string[];
+        };
+        TaskPatch: {
+            title?: string;
+            description?: string;
+            /** Format: uuid */
+            roomId?: string | null;
+            intervalDays?: number;
+            /** Format: double */
+            effortWeight?: number;
+            points?: number;
+            pointsDeadlineHours?: number | null;
+            active?: boolean;
+            participantIds?: string[];
+        };
+        CompleteRequest: {
+            /**
+             * Format: uuid
+             * @description Defaults to the own membership
+             */
+            doerId?: string;
+        };
+        Completion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            taskId: string;
+            taskTitle: string;
+            /**
+             * Format: uuid
+             * @description Who did it
+             */
+            memberId: string;
+            /**
+             * Format: uuid
+             * @description Whose turn it was
+             */
+            assigneeId: string | null;
+            /** Format: date-time */
+            completedAt: string;
+            pointsAwarded: number;
+            undone: boolean;
+            /** @description Whether the current user may undo it now */
+            canUndo: boolean;
+        };
+        CompletionPage: {
+            items: components["schemas"]["Completion"][];
+            /** Format: uuid */
+            nextBefore: string | null;
+        };
+        Stats: {
+            members: components["schemas"]["MemberStats"][];
+            /** @description Recurring tasks */
+            tasks: components["schemas"]["TaskStats"][];
+        };
+        MemberStats: {
+            /** Format: uuid */
+            memberId: string;
+            completions: number;
+            /**
+             * Format: double
+             * @description Part of all completions between 0 and 1
+             */
+            share: number;
+            /**
+             * Format: double
+             * @description Sum of the effort weights of the completed tasks
+             */
+            effort: number;
+        };
+        TaskStats: {
+            /** Format: uuid */
+            taskId: string;
+            title: string;
+            members: {
+                /** Format: uuid */
+                memberId: string;
+                completions: number;
+                /** Format: double */
+                balance: number;
+            }[];
+        };
     };
     responses: {
         /** @description Error */
@@ -391,6 +803,14 @@ export interface components {
         mid: string;
         /** @description Invite token */
         token: string;
+        /** @description Absence id */
+        aid: string;
+        /** @description Room id */
+        rid: string;
+        /** @description Task id */
+        tid: string;
+        /** @description Completion id */
+        cid: string;
     };
     requestBodies: never;
     headers: never;
@@ -753,6 +1173,458 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CharacterConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAbsences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Absence"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbsenceCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Absence"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Absence id */
+                aid: components["parameters"]["aid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Absence id */
+                aid: components["parameters"]["aid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbsencePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Absence"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRooms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Room id */
+                rid: components["parameters"]["rid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Room id */
+                rid: components["parameters"]["rid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Task id */
+                tid: components["parameters"]["tid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Task id */
+                tid: components["parameters"]["tid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Task id */
+                tid: components["parameters"]["tid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Task id */
+                tid: components["parameters"]["tid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Completion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listCompletions: {
+        parameters: {
+            query?: {
+                /** @description The `nextBefore` value of the previous page */
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompletionPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    undoCompletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Completion id */
+                cid: components["parameters"]["cid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Completion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stats"];
                 };
             };
             default: components["responses"]["Problem"];

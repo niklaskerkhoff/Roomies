@@ -8,6 +8,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -35,6 +36,57 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for RoomTemplate.
+const (
+	Balcony  RoomTemplate = "balcony"
+	Bathroom RoomTemplate = "bathroom"
+	Bedroom  RoomTemplate = "bedroom"
+	Generic  RoomTemplate = "generic"
+	Hallway  RoomTemplate = "hallway"
+	Kitchen  RoomTemplate = "kitchen"
+	Living   RoomTemplate = "living"
+)
+
+// Valid indicates whether the value is a known member of the RoomTemplate enum.
+func (e RoomTemplate) Valid() bool {
+	switch e {
+	case Balcony:
+		return true
+	case Bathroom:
+		return true
+	case Bedroom:
+		return true
+	case Generic:
+		return true
+	case Hallway:
+		return true
+	case Kitchen:
+		return true
+	case Living:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskKind.
+const (
+	OneOff    TaskKind = "one_off"
+	Recurring TaskKind = "recurring"
+)
+
+// Valid indicates whether the value is a known member of the TaskKind enum.
+func (e TaskKind) Valid() bool {
+	switch e {
+	case OneOff:
+		return true
+	case Recurring:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Transport.
 const (
 	Bearer Transport = "bearer"
@@ -53,6 +105,42 @@ func (e Transport) Valid() bool {
 	}
 }
 
+// Absence defines model for Absence.
+type Absence struct {
+	// EndDate Day of return (exclusive)
+	EndDate  nullable.Nullable[openapi_types.Date] `json:"endDate"`
+	Id       openapi_types.UUID                    `json:"id"`
+	MemberId openapi_types.UUID                    `json:"memberId"`
+	Note     string                                `json:"note"`
+
+	// StartDate First day away
+	StartDate openapi_types.Date `json:"startDate"`
+}
+
+// AbsenceCreate defines model for AbsenceCreate.
+type AbsenceCreate struct {
+	EndDate nullable.Nullable[openapi_types.Date] `json:"endDate,omitempty"`
+
+	// MemberId Defaults to the own membership
+	MemberId  *openapi_types.UUID `json:"memberId,omitempty"`
+	Note      *string             `json:"note,omitempty"`
+	StartDate openapi_types.Date  `json:"startDate"`
+}
+
+// AbsencePatch defines model for AbsencePatch.
+type AbsencePatch struct {
+	EndDate   nullable.Nullable[openapi_types.Date] `json:"endDate,omitempty"`
+	Note      *string                               `json:"note,omitempty"`
+	StartDate *openapi_types.Date                   `json:"startDate,omitempty"`
+}
+
+// Balance defines model for Balance.
+type Balance struct {
+	// Balance Positive: ahead, negative: owing
+	Balance  float64            `json:"balance"`
+	MemberId openapi_types.UUID `json:"memberId"`
+}
+
 // CharacterConfig Layered sprite configuration. Numbers are indices into the palettes of packages/scene.
 type CharacterConfig struct {
 	Accessory nullable.Nullable[int] `json:"accessory"`
@@ -63,6 +151,36 @@ type CharacterConfig struct {
 	} `json:"hair"`
 	Skin int `json:"skin"`
 	Top  int `json:"top"`
+}
+
+// CompleteRequest defines model for CompleteRequest.
+type CompleteRequest struct {
+	// DoerId Defaults to the own membership
+	DoerId *openapi_types.UUID `json:"doerId,omitempty"`
+}
+
+// Completion defines model for Completion.
+type Completion struct {
+	// AssigneeId Whose turn it was
+	AssigneeId nullable.Nullable[openapi_types.UUID] `json:"assigneeId"`
+
+	// CanUndo Whether the current user may undo it now
+	CanUndo     bool               `json:"canUndo"`
+	CompletedAt time.Time          `json:"completedAt"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// MemberId Who did it
+	MemberId      openapi_types.UUID `json:"memberId"`
+	PointsAwarded int                `json:"pointsAwarded"`
+	TaskId        openapi_types.UUID `json:"taskId"`
+	TaskTitle     string             `json:"taskTitle"`
+	Undone        bool               `json:"undone"`
+}
+
+// CompletionPage defines model for CompletionPage.
+type CompletionPage struct {
+	Items      []Completion                          `json:"items"`
+	NextBefore nullable.Nullable[openapi_types.UUID] `json:"nextBefore"`
 }
 
 // Health defines model for Health.
@@ -77,6 +195,7 @@ type Household struct {
 	// Members All members including former ones (`active` is false), in order of joining
 	Members  []Member `json:"members"`
 	Name     string   `json:"name"`
+	Rooms    []Room   `json:"rooms"`
 	Timezone string   `json:"timezone"`
 
 	// Today Current day in the household timezone
@@ -138,6 +257,8 @@ type MePatch struct {
 
 // Member defines model for Member.
 type Member struct {
+	// Absence The current absence, null while the member is at home
+	Absence     nullable.Nullable[Absence]         `json:"absence"`
 	Active      bool                               `json:"active"`
 	Character   nullable.Nullable[CharacterConfig] `json:"character"`
 	DisplayName string                             `json:"displayName"`
@@ -154,6 +275,18 @@ type Member struct {
 type MemberPatch struct {
 	LeftAt nullable.Nullable[openapi_types.Date] `json:"leftAt,omitempty"`
 	Role   *Role                                 `json:"role,omitempty"`
+}
+
+// MemberStats defines model for MemberStats.
+type MemberStats struct {
+	Completions int `json:"completions"`
+
+	// Effort Sum of the effort weights of the completed tasks
+	Effort   float64            `json:"effort"`
+	MemberId openapi_types.UUID `json:"memberId"`
+
+	// Share Part of all completions between 0 and 1
+	Share float64 `json:"share"`
 }
 
 // MyHousehold defines model for MyHousehold.
@@ -185,11 +318,115 @@ type RegisterRequest struct {
 // Role defines model for Role.
 type Role string
 
+// Room defines model for Room.
+type Room struct {
+	Id        openapi_types.UUID `json:"id"`
+	Name      string             `json:"name"`
+	SortOrder int                `json:"sortOrder"`
+	Template  RoomTemplate       `json:"template"`
+}
+
+// RoomCreate defines model for RoomCreate.
+type RoomCreate struct {
+	Name     string       `json:"name"`
+	Template RoomTemplate `json:"template"`
+}
+
+// RoomPatch defines model for RoomPatch.
+type RoomPatch struct {
+	Name      *string       `json:"name,omitempty"`
+	SortOrder *int          `json:"sortOrder,omitempty"`
+	Template  *RoomTemplate `json:"template,omitempty"`
+}
+
+// RoomTemplate defines model for RoomTemplate.
+type RoomTemplate string
+
 // Session defines model for Session.
 type Session struct {
 	ExpiresAt time.Time                 `json:"expiresAt"`
 	Token     nullable.Nullable[string] `json:"token"`
 	User      User                      `json:"user"`
+}
+
+// Stats defines model for Stats.
+type Stats struct {
+	Members []MemberStats `json:"members"`
+
+	// Tasks Recurring tasks
+	Tasks []TaskStats `json:"tasks"`
+}
+
+// Task defines model for Task.
+type Task struct {
+	Active bool `json:"active"`
+
+	// Balances Rotation balances of the active members
+	Balances    []Balance `json:"balances"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Description string    `json:"description"`
+
+	// DueDate Null for one-off tasks
+	DueDate      nullable.Nullable[openapi_types.Date] `json:"dueDate"`
+	EffortWeight float64                               `json:"effortWeight"`
+	Id           openapi_types.UUID                    `json:"id"`
+
+	// IntervalDays Null for one-off tasks
+	IntervalDays    nullable.Nullable[int]                `json:"intervalDays"`
+	Kind            TaskKind                              `json:"kind"`
+	LastCompletedAt nullable.Nullable[time.Time]          `json:"lastCompletedAt"`
+	LastCompletedBy nullable.Nullable[openapi_types.UUID] `json:"lastCompletedBy"`
+	NextAssigneeId  nullable.Nullable[openapi_types.UUID] `json:"nextAssigneeId"`
+	Overdue         bool                                  `json:"overdue"`
+
+	// ParticipantIds Empty if all members take part
+	ParticipantIds      []openapi_types.UUID                  `json:"participantIds"`
+	Points              int                                   `json:"points"`
+	PointsDeadlineHours nullable.Nullable[int]                `json:"pointsDeadlineHours"`
+	RoomId              nullable.Nullable[openapi_types.UUID] `json:"roomId"`
+	Title               string                                `json:"title"`
+}
+
+// TaskCreate defines model for TaskCreate.
+type TaskCreate struct {
+	Description  *string  `json:"description,omitempty"`
+	EffortWeight *float64 `json:"effortWeight,omitempty"`
+
+	// IntervalDays Required for recurring tasks
+	IntervalDays        nullable.Nullable[int]                `json:"intervalDays,omitempty"`
+	Kind                TaskKind                              `json:"kind"`
+	ParticipantIds      *[]openapi_types.UUID                 `json:"participantIds,omitempty"`
+	Points              *int                                  `json:"points,omitempty"`
+	PointsDeadlineHours nullable.Nullable[int]                `json:"pointsDeadlineHours,omitempty"`
+	RoomId              nullable.Nullable[openapi_types.UUID] `json:"roomId,omitempty"`
+	Title               string                                `json:"title"`
+}
+
+// TaskKind defines model for TaskKind.
+type TaskKind string
+
+// TaskPatch defines model for TaskPatch.
+type TaskPatch struct {
+	Active              *bool                                 `json:"active,omitempty"`
+	Description         *string                               `json:"description,omitempty"`
+	EffortWeight        *float64                              `json:"effortWeight,omitempty"`
+	IntervalDays        *int                                  `json:"intervalDays,omitempty"`
+	ParticipantIds      *[]openapi_types.UUID                 `json:"participantIds,omitempty"`
+	Points              *int                                  `json:"points,omitempty"`
+	PointsDeadlineHours nullable.Nullable[int]                `json:"pointsDeadlineHours,omitempty"`
+	RoomId              nullable.Nullable[openapi_types.UUID] `json:"roomId,omitempty"`
+	Title               *string                               `json:"title,omitempty"`
+}
+
+// TaskStats defines model for TaskStats.
+type TaskStats struct {
+	Members []struct {
+		Balance     float64            `json:"balance"`
+		Completions int                `json:"completions"`
+		MemberId    openapi_types.UUID `json:"memberId"`
+	} `json:"members"`
+	TaskId openapi_types.UUID `json:"taskId"`
+	Title  string             `json:"title"`
 }
 
 // Transport defines model for Transport.
@@ -202,17 +439,36 @@ type User struct {
 	Id          openapi_types.UUID `json:"id"`
 }
 
+// Aid defines model for aid.
+type Aid = openapi_types.UUID
+
+// Cid defines model for cid.
+type Cid = openapi_types.UUID
+
 // Hid defines model for hid.
 type Hid = openapi_types.UUID
 
 // Mid defines model for mid.
 type Mid = openapi_types.UUID
 
+// Rid defines model for rid.
+type Rid = openapi_types.UUID
+
+// Tid defines model for tid.
+type Tid = openapi_types.UUID
+
 // Token defines model for token.
 type Token = string
 
 // SessionStarted defines model for SessionStarted.
 type SessionStarted = Session
+
+// ListCompletionsParams defines parameters for ListCompletions.
+type ListCompletionsParams struct {
+	// Before The `nextBefore` value of the previous page
+	Before *openapi_types.UUID `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
@@ -226,6 +482,12 @@ type CreateHouseholdJSONRequestBody = HouseholdCreate
 // UpdateHouseholdJSONRequestBody defines body for UpdateHousehold for application/json ContentType.
 type UpdateHouseholdJSONRequestBody = HouseholdPatch
 
+// CreateAbsenceJSONRequestBody defines body for CreateAbsence for application/json ContentType.
+type CreateAbsenceJSONRequestBody = AbsenceCreate
+
+// UpdateAbsenceJSONRequestBody defines body for UpdateAbsence for application/json ContentType.
+type UpdateAbsenceJSONRequestBody = AbsencePatch
+
 // CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
 type CreateInviteJSONRequestBody = InviteCreate
 
@@ -234,6 +496,21 @@ type UpdateMemberJSONRequestBody = MemberPatch
 
 // PutCharacterJSONRequestBody defines body for PutCharacter for application/json ContentType.
 type PutCharacterJSONRequestBody = CharacterConfig
+
+// CreateRoomJSONRequestBody defines body for CreateRoom for application/json ContentType.
+type CreateRoomJSONRequestBody = RoomCreate
+
+// UpdateRoomJSONRequestBody defines body for UpdateRoom for application/json ContentType.
+type UpdateRoomJSONRequestBody = RoomPatch
+
+// CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
+type CreateTaskJSONRequestBody = TaskCreate
+
+// UpdateTaskJSONRequestBody defines body for UpdateTask for application/json ContentType.
+type UpdateTaskJSONRequestBody = TaskPatch
+
+// CompleteTaskJSONRequestBody defines body for CompleteTask for application/json ContentType.
+type CompleteTaskJSONRequestBody = CompleteRequest
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = MePatch
@@ -258,6 +535,24 @@ type ServerInterface interface {
 	// UpdateHousehold Rename the household or change its timezone (admin)
 	// (PATCH /api/v1/households/{hid})
 	UpdateHousehold(w http.ResponseWriter, r *http.Request, hid Hid)
+
+	// (GET /api/v1/households/{hid}/absences)
+	ListAbsences(w http.ResponseWriter, r *http.Request, hid Hid)
+	// CreateAbsence Add an absence, for oneself or (admin) for somebody else
+	// (POST /api/v1/households/{hid}/absences)
+	CreateAbsence(w http.ResponseWriter, r *http.Request, hid Hid)
+
+	// (DELETE /api/v1/households/{hid}/absences/{aid})
+	DeleteAbsence(w http.ResponseWriter, r *http.Request, hid Hid, aid Aid)
+
+	// (PATCH /api/v1/households/{hid}/absences/{aid})
+	UpdateAbsence(w http.ResponseWriter, r *http.Request, hid Hid, aid Aid)
+	// ListCompletions History, newest first
+	// (GET /api/v1/households/{hid}/completions)
+	ListCompletions(w http.ResponseWriter, r *http.Request, hid Hid, params ListCompletionsParams)
+	// UndoCompletion Undo a completion within 24 hours (doer or admin)
+	// (POST /api/v1/households/{hid}/completions/{cid}/undo)
+	UndoCompletion(w http.ResponseWriter, r *http.Request, hid Hid, cid Cid)
 	// CreateInvite Create an invite link (admin)
 	// (POST /api/v1/households/{hid}/invites)
 	CreateInvite(w http.ResponseWriter, r *http.Request, hid Hid)
@@ -270,6 +565,39 @@ type ServerInterface interface {
 	// PutCharacter Save one's own character
 	// (PUT /api/v1/households/{hid}/members/{mid}/character)
 	PutCharacter(w http.ResponseWriter, r *http.Request, hid Hid, mid Mid)
+
+	// (GET /api/v1/households/{hid}/rooms)
+	ListRooms(w http.ResponseWriter, r *http.Request, hid Hid)
+	// CreateRoom Add a room (admin)
+	// (POST /api/v1/households/{hid}/rooms)
+	CreateRoom(w http.ResponseWriter, r *http.Request, hid Hid)
+	// DeleteRoom Delete a room (admin), its tasks stay without a room
+	// (DELETE /api/v1/households/{hid}/rooms/{rid})
+	DeleteRoom(w http.ResponseWriter, r *http.Request, hid Hid, rid Rid)
+	// UpdateRoom Edit or reorder a room (admin)
+	// (PATCH /api/v1/households/{hid}/rooms/{rid})
+	UpdateRoom(w http.ResponseWriter, r *http.Request, hid Hid, rid Rid)
+	// GetStats Completions and balances per member
+	// (GET /api/v1/households/{hid}/stats)
+	GetStats(w http.ResponseWriter, r *http.Request, hid Hid)
+	// ListTasks All tasks with computed state, without completed one-off tasks
+	// (GET /api/v1/households/{hid}/tasks)
+	ListTasks(w http.ResponseWriter, r *http.Request, hid Hid)
+	// CreateTask Create a task (admin)
+	// (POST /api/v1/households/{hid}/tasks)
+	CreateTask(w http.ResponseWriter, r *http.Request, hid Hid)
+	// DeleteTask Delete a task (admin), past completions stay in the history
+	// (DELETE /api/v1/households/{hid}/tasks/{tid})
+	DeleteTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid)
+
+	// (GET /api/v1/households/{hid}/tasks/{tid})
+	GetTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid)
+	// UpdateTask Edit a task (admin)
+	// (PATCH /api/v1/households/{hid}/tasks/{tid})
+	UpdateTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid)
+	// CompleteTask Mark a task as done by oneself or another member
+	// (POST /api/v1/households/{hid}/tasks/{tid}/complete)
+	CompleteTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid)
 	// GetInvite Preview a valid invite, used by the join page before login
 	// (GET /api/v1/invites/{token})
 	GetInvite(w http.ResponseWriter, r *http.Request, token Token)
@@ -404,6 +732,218 @@ func (siw *ServerInterfaceWrapper) UpdateHousehold(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListAbsences operation middleware
+func (siw *ServerInterfaceWrapper) ListAbsences(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAbsences(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAbsence operation middleware
+func (siw *ServerInterfaceWrapper) CreateAbsence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAbsence(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAbsence operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAbsence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "aid" -------------
+	var aid Aid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "aid", r.PathValue("aid"), &aid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAbsence(w, r, hid, aid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAbsence operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAbsence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "aid" -------------
+	var aid Aid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "aid", r.PathValue("aid"), &aid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAbsence(w, r, hid, aid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCompletions operation middleware
+func (siw *ServerInterfaceWrapper) ListCompletions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCompletionsParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCompletions(w, r, hid, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoCompletion operation middleware
+func (siw *ServerInterfaceWrapper) UndoCompletion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "cid" -------------
+	var cid Cid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cid", r.PathValue("cid"), &cid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoCompletion(w, r, hid, cid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateInvite operation middleware
 func (siw *ServerInterfaceWrapper) CreateInvite(w http.ResponseWriter, r *http.Request) {
 
@@ -526,6 +1066,346 @@ func (siw *ServerInterfaceWrapper) PutCharacter(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutCharacter(w, r, hid, mid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRooms operation middleware
+func (siw *ServerInterfaceWrapper) ListRooms(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRooms(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRoom operation middleware
+func (siw *ServerInterfaceWrapper) CreateRoom(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRoom(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRoom operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRoom(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid Rid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRoom(w, r, hid, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRoom operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRoom(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid Rid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRoom(w, r, hid, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStats operation middleware
+func (siw *ServerInterfaceWrapper) GetStats(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStats(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTasks operation middleware
+func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTasks(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateTask operation middleware
+func (siw *ServerInterfaceWrapper) CreateTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateTask(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteTask operation middleware
+func (siw *ServerInterfaceWrapper) DeleteTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "tid" -------------
+	var tid Tid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tid", r.PathValue("tid"), &tid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteTask(w, r, hid, tid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTask operation middleware
+func (siw *ServerInterfaceWrapper) GetTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "tid" -------------
+	var tid Tid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tid", r.PathValue("tid"), &tid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTask(w, r, hid, tid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTask operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "tid" -------------
+	var tid Tid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tid", r.PathValue("tid"), &tid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTask(w, r, hid, tid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteTask operation middleware
+func (siw *ServerInterfaceWrapper) CompleteTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "tid" -------------
+	var tid Tid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tid", r.PathValue("tid"), &tid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteTask(w, r, hid, tid)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -764,6 +1644,23 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/households/{hid}/members/{mid}", wrapper.UpdateMember)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/members/{mid}/character", wrapper.GetCharacter)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/households/{hid}/members/{mid}/character", wrapper.PutCharacter)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/absences", wrapper.ListAbsences)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/absences", wrapper.CreateAbsence)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/households/{hid}/absences/{aid}", wrapper.DeleteAbsence)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/households/{hid}/absences/{aid}", wrapper.UpdateAbsence)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/rooms", wrapper.ListRooms)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/rooms", wrapper.CreateRoom)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/households/{hid}/rooms/{rid}", wrapper.DeleteRoom)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/households/{hid}/rooms/{rid}", wrapper.UpdateRoom)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/tasks", wrapper.ListTasks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/tasks", wrapper.CreateTask)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/households/{hid}/tasks/{tid}", wrapper.DeleteTask)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/tasks/{tid}", wrapper.GetTask)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/households/{hid}/tasks/{tid}", wrapper.UpdateTask)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/tasks/{tid}/complete", wrapper.CompleteTask)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/completions", wrapper.ListCompletions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/completions/{cid}/undo", wrapper.UndoCompletion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/stats", wrapper.GetStats)
 
 	return m
 }
@@ -1039,6 +1936,240 @@ func (response UpdateHouseholddefaultApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
+type ListAbsencesRequestObject struct {
+	Hid Hid `json:"hid"`
+}
+
+type ListAbsencesResponseObject interface {
+	VisitListAbsencesResponse(w http.ResponseWriter) error
+}
+
+type ListAbsences200JSONResponse []Absence
+
+func (response ListAbsences200JSONResponse) VisitListAbsencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAbsencesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAbsencesdefaultApplicationProblemPlusJSONResponse) VisitListAbsencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAbsenceRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Body *CreateAbsenceJSONRequestBody
+}
+
+type CreateAbsenceResponseObject interface {
+	VisitCreateAbsenceResponse(w http.ResponseWriter) error
+}
+
+type CreateAbsence201JSONResponse Absence
+
+func (response CreateAbsence201JSONResponse) VisitCreateAbsenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAbsencedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAbsencedefaultApplicationProblemPlusJSONResponse) VisitCreateAbsenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAbsenceRequestObject struct {
+	Hid Hid `json:"hid"`
+	Aid Aid `json:"aid"`
+}
+
+type DeleteAbsenceResponseObject interface {
+	VisitDeleteAbsenceResponse(w http.ResponseWriter) error
+}
+
+type DeleteAbsence204Response struct {
+}
+
+func (response DeleteAbsence204Response) VisitDeleteAbsenceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAbsencedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAbsencedefaultApplicationProblemPlusJSONResponse) VisitDeleteAbsenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAbsenceRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Aid  Aid `json:"aid"`
+	Body *UpdateAbsenceJSONRequestBody
+}
+
+type UpdateAbsenceResponseObject interface {
+	VisitUpdateAbsenceResponse(w http.ResponseWriter) error
+}
+
+type UpdateAbsence200JSONResponse Absence
+
+func (response UpdateAbsence200JSONResponse) VisitUpdateAbsenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAbsencedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAbsencedefaultApplicationProblemPlusJSONResponse) VisitUpdateAbsenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCompletionsRequestObject struct {
+	Hid    Hid `json:"hid"`
+	Params ListCompletionsParams
+}
+
+type ListCompletionsResponseObject interface {
+	VisitListCompletionsResponse(w http.ResponseWriter) error
+}
+
+type ListCompletions200JSONResponse CompletionPage
+
+func (response ListCompletions200JSONResponse) VisitListCompletionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCompletionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListCompletionsdefaultApplicationProblemPlusJSONResponse) VisitListCompletionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoCompletionRequestObject struct {
+	Hid Hid `json:"hid"`
+	Cid Cid `json:"cid"`
+}
+
+type UndoCompletionResponseObject interface {
+	VisitUndoCompletionResponse(w http.ResponseWriter) error
+}
+
+type UndoCompletion200JSONResponse Completion
+
+func (response UndoCompletion200JSONResponse) VisitUndoCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoCompletiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UndoCompletiondefaultApplicationProblemPlusJSONResponse) VisitUndoCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateInviteRequestObject struct {
 	Hid  Hid `json:"hid"`
 	Body *CreateInviteJSONRequestBody
@@ -1190,6 +2321,434 @@ type PutCharacterdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PutCharacterdefaultApplicationProblemPlusJSONResponse) VisitPutCharacterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoomsRequestObject struct {
+	Hid Hid `json:"hid"`
+}
+
+type ListRoomsResponseObject interface {
+	VisitListRoomsResponse(w http.ResponseWriter) error
+}
+
+type ListRooms200JSONResponse []Room
+
+func (response ListRooms200JSONResponse) VisitListRoomsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoomsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRoomsdefaultApplicationProblemPlusJSONResponse) VisitListRoomsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoomRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Body *CreateRoomJSONRequestBody
+}
+
+type CreateRoomResponseObject interface {
+	VisitCreateRoomResponse(w http.ResponseWriter) error
+}
+
+type CreateRoom201JSONResponse Room
+
+func (response CreateRoom201JSONResponse) VisitCreateRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoomdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRoomdefaultApplicationProblemPlusJSONResponse) VisitCreateRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoomRequestObject struct {
+	Hid Hid `json:"hid"`
+	Rid Rid `json:"rid"`
+}
+
+type DeleteRoomResponseObject interface {
+	VisitDeleteRoomResponse(w http.ResponseWriter) error
+}
+
+type DeleteRoom204Response struct {
+}
+
+func (response DeleteRoom204Response) VisitDeleteRoomResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRoomdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteRoomdefaultApplicationProblemPlusJSONResponse) VisitDeleteRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoomRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Rid  Rid `json:"rid"`
+	Body *UpdateRoomJSONRequestBody
+}
+
+type UpdateRoomResponseObject interface {
+	VisitUpdateRoomResponse(w http.ResponseWriter) error
+}
+
+type UpdateRoom200JSONResponse Room
+
+func (response UpdateRoom200JSONResponse) VisitUpdateRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoomdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateRoomdefaultApplicationProblemPlusJSONResponse) VisitUpdateRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStatsRequestObject struct {
+	Hid Hid `json:"hid"`
+}
+
+type GetStatsResponseObject interface {
+	VisitGetStatsResponse(w http.ResponseWriter) error
+}
+
+type GetStats200JSONResponse Stats
+
+func (response GetStats200JSONResponse) VisitGetStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStatsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetStatsdefaultApplicationProblemPlusJSONResponse) VisitGetStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTasksRequestObject struct {
+	Hid Hid `json:"hid"`
+}
+
+type ListTasksResponseObject interface {
+	VisitListTasksResponse(w http.ResponseWriter) error
+}
+
+type ListTasks200JSONResponse []Task
+
+func (response ListTasks200JSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTasksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListTasksdefaultApplicationProblemPlusJSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTaskRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Body *CreateTaskJSONRequestBody
+}
+
+type CreateTaskResponseObject interface {
+	VisitCreateTaskResponse(w http.ResponseWriter) error
+}
+
+type CreateTask201JSONResponse Task
+
+func (response CreateTask201JSONResponse) VisitCreateTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTaskdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateTaskdefaultApplicationProblemPlusJSONResponse) VisitCreateTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTaskRequestObject struct {
+	Hid Hid `json:"hid"`
+	Tid Tid `json:"tid"`
+}
+
+type DeleteTaskResponseObject interface {
+	VisitDeleteTaskResponse(w http.ResponseWriter) error
+}
+
+type DeleteTask204Response struct {
+}
+
+func (response DeleteTask204Response) VisitDeleteTaskResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteTaskdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteTaskdefaultApplicationProblemPlusJSONResponse) VisitDeleteTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTaskRequestObject struct {
+	Hid Hid `json:"hid"`
+	Tid Tid `json:"tid"`
+}
+
+type GetTaskResponseObject interface {
+	VisitGetTaskResponse(w http.ResponseWriter) error
+}
+
+type GetTask200JSONResponse Task
+
+func (response GetTask200JSONResponse) VisitGetTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTaskdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetTaskdefaultApplicationProblemPlusJSONResponse) VisitGetTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTaskRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Tid  Tid `json:"tid"`
+	Body *UpdateTaskJSONRequestBody
+}
+
+type UpdateTaskResponseObject interface {
+	VisitUpdateTaskResponse(w http.ResponseWriter) error
+}
+
+type UpdateTask200JSONResponse Task
+
+func (response UpdateTask200JSONResponse) VisitUpdateTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTaskdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateTaskdefaultApplicationProblemPlusJSONResponse) VisitUpdateTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteTaskRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Tid  Tid `json:"tid"`
+	Body *CompleteTaskJSONRequestBody
+}
+
+type CompleteTaskResponseObject interface {
+	VisitCompleteTaskResponse(w http.ResponseWriter) error
+}
+
+type CompleteTask201JSONResponse Completion
+
+func (response CompleteTask201JSONResponse) VisitCompleteTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteTaskdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CompleteTaskdefaultApplicationProblemPlusJSONResponse) VisitCompleteTaskResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1414,6 +2973,24 @@ type StrictServerInterface interface {
 	// UpdateHousehold Rename the household or change its timezone (admin)
 	// (PATCH /api/v1/households/{hid})
 	UpdateHousehold(ctx context.Context, request UpdateHouseholdRequestObject) (UpdateHouseholdResponseObject, error)
+
+	// (GET /api/v1/households/{hid}/absences)
+	ListAbsences(ctx context.Context, request ListAbsencesRequestObject) (ListAbsencesResponseObject, error)
+	// CreateAbsence Add an absence, for oneself or (admin) for somebody else
+	// (POST /api/v1/households/{hid}/absences)
+	CreateAbsence(ctx context.Context, request CreateAbsenceRequestObject) (CreateAbsenceResponseObject, error)
+
+	// (DELETE /api/v1/households/{hid}/absences/{aid})
+	DeleteAbsence(ctx context.Context, request DeleteAbsenceRequestObject) (DeleteAbsenceResponseObject, error)
+
+	// (PATCH /api/v1/households/{hid}/absences/{aid})
+	UpdateAbsence(ctx context.Context, request UpdateAbsenceRequestObject) (UpdateAbsenceResponseObject, error)
+	// ListCompletions History, newest first
+	// (GET /api/v1/households/{hid}/completions)
+	ListCompletions(ctx context.Context, request ListCompletionsRequestObject) (ListCompletionsResponseObject, error)
+	// UndoCompletion Undo a completion within 24 hours (doer or admin)
+	// (POST /api/v1/households/{hid}/completions/{cid}/undo)
+	UndoCompletion(ctx context.Context, request UndoCompletionRequestObject) (UndoCompletionResponseObject, error)
 	// CreateInvite Create an invite link (admin)
 	// (POST /api/v1/households/{hid}/invites)
 	CreateInvite(ctx context.Context, request CreateInviteRequestObject) (CreateInviteResponseObject, error)
@@ -1426,6 +3003,39 @@ type StrictServerInterface interface {
 	// PutCharacter Save one's own character
 	// (PUT /api/v1/households/{hid}/members/{mid}/character)
 	PutCharacter(ctx context.Context, request PutCharacterRequestObject) (PutCharacterResponseObject, error)
+
+	// (GET /api/v1/households/{hid}/rooms)
+	ListRooms(ctx context.Context, request ListRoomsRequestObject) (ListRoomsResponseObject, error)
+	// CreateRoom Add a room (admin)
+	// (POST /api/v1/households/{hid}/rooms)
+	CreateRoom(ctx context.Context, request CreateRoomRequestObject) (CreateRoomResponseObject, error)
+	// DeleteRoom Delete a room (admin), its tasks stay without a room
+	// (DELETE /api/v1/households/{hid}/rooms/{rid})
+	DeleteRoom(ctx context.Context, request DeleteRoomRequestObject) (DeleteRoomResponseObject, error)
+	// UpdateRoom Edit or reorder a room (admin)
+	// (PATCH /api/v1/households/{hid}/rooms/{rid})
+	UpdateRoom(ctx context.Context, request UpdateRoomRequestObject) (UpdateRoomResponseObject, error)
+	// GetStats Completions and balances per member
+	// (GET /api/v1/households/{hid}/stats)
+	GetStats(ctx context.Context, request GetStatsRequestObject) (GetStatsResponseObject, error)
+	// ListTasks All tasks with computed state, without completed one-off tasks
+	// (GET /api/v1/households/{hid}/tasks)
+	ListTasks(ctx context.Context, request ListTasksRequestObject) (ListTasksResponseObject, error)
+	// CreateTask Create a task (admin)
+	// (POST /api/v1/households/{hid}/tasks)
+	CreateTask(ctx context.Context, request CreateTaskRequestObject) (CreateTaskResponseObject, error)
+	// DeleteTask Delete a task (admin), past completions stay in the history
+	// (DELETE /api/v1/households/{hid}/tasks/{tid})
+	DeleteTask(ctx context.Context, request DeleteTaskRequestObject) (DeleteTaskResponseObject, error)
+
+	// (GET /api/v1/households/{hid}/tasks/{tid})
+	GetTask(ctx context.Context, request GetTaskRequestObject) (GetTaskResponseObject, error)
+	// UpdateTask Edit a task (admin)
+	// (PATCH /api/v1/households/{hid}/tasks/{tid})
+	UpdateTask(ctx context.Context, request UpdateTaskRequestObject) (UpdateTaskResponseObject, error)
+	// CompleteTask Mark a task as done by oneself or another member
+	// (POST /api/v1/households/{hid}/tasks/{tid}/complete)
+	CompleteTask(ctx context.Context, request CompleteTaskRequestObject) (CompleteTaskResponseObject, error)
 	// GetInvite Preview a valid invite, used by the join page before login
 	// (GET /api/v1/invites/{token})
 	GetInvite(ctx context.Context, request GetInviteRequestObject) (GetInviteResponseObject, error)
@@ -1661,6 +3271,180 @@ func (sh *strictHandler) UpdateHousehold(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// ListAbsences operation middleware
+func (sh *strictHandler) ListAbsences(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request ListAbsencesRequestObject
+
+	request.Hid = hid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAbsences(ctx, request.(ListAbsencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAbsences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAbsencesResponseObject); ok {
+		if err := validResponse.VisitListAbsencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAbsence operation middleware
+func (sh *strictHandler) CreateAbsence(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request CreateAbsenceRequestObject
+
+	request.Hid = hid
+
+	var body CreateAbsenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAbsence(ctx, request.(CreateAbsenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAbsence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAbsenceResponseObject); ok {
+		if err := validResponse.VisitCreateAbsenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAbsence operation middleware
+func (sh *strictHandler) DeleteAbsence(w http.ResponseWriter, r *http.Request, hid Hid, aid Aid) {
+	var request DeleteAbsenceRequestObject
+
+	request.Hid = hid
+	request.Aid = aid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAbsence(ctx, request.(DeleteAbsenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAbsence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAbsenceResponseObject); ok {
+		if err := validResponse.VisitDeleteAbsenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAbsence operation middleware
+func (sh *strictHandler) UpdateAbsence(w http.ResponseWriter, r *http.Request, hid Hid, aid Aid) {
+	var request UpdateAbsenceRequestObject
+
+	request.Hid = hid
+	request.Aid = aid
+
+	var body UpdateAbsenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAbsence(ctx, request.(UpdateAbsenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAbsence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAbsenceResponseObject); ok {
+		if err := validResponse.VisitUpdateAbsenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCompletions operation middleware
+func (sh *strictHandler) ListCompletions(w http.ResponseWriter, r *http.Request, hid Hid, params ListCompletionsParams) {
+	var request ListCompletionsRequestObject
+
+	request.Hid = hid
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCompletions(ctx, request.(ListCompletionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCompletions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCompletionsResponseObject); ok {
+		if err := validResponse.VisitListCompletionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoCompletion operation middleware
+func (sh *strictHandler) UndoCompletion(w http.ResponseWriter, r *http.Request, hid Hid, cid Cid) {
+	var request UndoCompletionRequestObject
+
+	request.Hid = hid
+	request.Cid = cid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoCompletion(ctx, request.(UndoCompletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoCompletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoCompletionResponseObject); ok {
+		if err := validResponse.VisitUndoCompletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateInvite operation middleware
 func (sh *strictHandler) CreateInvite(w http.ResponseWriter, r *http.Request, hid Hid) {
 	var request CreateInviteRequestObject
@@ -1782,6 +3566,333 @@ func (sh *strictHandler) PutCharacter(w http.ResponseWriter, r *http.Request, hi
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutCharacterResponseObject); ok {
 		if err := validResponse.VisitPutCharacterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRooms operation middleware
+func (sh *strictHandler) ListRooms(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request ListRoomsRequestObject
+
+	request.Hid = hid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRooms(ctx, request.(ListRoomsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRooms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoomsResponseObject); ok {
+		if err := validResponse.VisitListRoomsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRoom operation middleware
+func (sh *strictHandler) CreateRoom(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request CreateRoomRequestObject
+
+	request.Hid = hid
+
+	var body CreateRoomJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRoom(ctx, request.(CreateRoomRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRoom")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRoomResponseObject); ok {
+		if err := validResponse.VisitCreateRoomResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRoom operation middleware
+func (sh *strictHandler) DeleteRoom(w http.ResponseWriter, r *http.Request, hid Hid, rid Rid) {
+	var request DeleteRoomRequestObject
+
+	request.Hid = hid
+	request.Rid = rid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteRoom(ctx, request.(DeleteRoomRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRoom")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRoomResponseObject); ok {
+		if err := validResponse.VisitDeleteRoomResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateRoom operation middleware
+func (sh *strictHandler) UpdateRoom(w http.ResponseWriter, r *http.Request, hid Hid, rid Rid) {
+	var request UpdateRoomRequestObject
+
+	request.Hid = hid
+	request.Rid = rid
+
+	var body UpdateRoomJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateRoom(ctx, request.(UpdateRoomRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateRoom")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateRoomResponseObject); ok {
+		if err := validResponse.VisitUpdateRoomResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStats operation middleware
+func (sh *strictHandler) GetStats(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request GetStatsRequestObject
+
+	request.Hid = hid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStats(ctx, request.(GetStatsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStats")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStatsResponseObject); ok {
+		if err := validResponse.VisitGetStatsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTasks operation middleware
+func (sh *strictHandler) ListTasks(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request ListTasksRequestObject
+
+	request.Hid = hid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTasks(ctx, request.(ListTasksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTasks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTasksResponseObject); ok {
+		if err := validResponse.VisitListTasksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateTask operation middleware
+func (sh *strictHandler) CreateTask(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request CreateTaskRequestObject
+
+	request.Hid = hid
+
+	var body CreateTaskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateTask(ctx, request.(CreateTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateTaskResponseObject); ok {
+		if err := validResponse.VisitCreateTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteTask operation middleware
+func (sh *strictHandler) DeleteTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid) {
+	var request DeleteTaskRequestObject
+
+	request.Hid = hid
+	request.Tid = tid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteTask(ctx, request.(DeleteTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteTaskResponseObject); ok {
+		if err := validResponse.VisitDeleteTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTask operation middleware
+func (sh *strictHandler) GetTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid) {
+	var request GetTaskRequestObject
+
+	request.Hid = hid
+	request.Tid = tid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTask(ctx, request.(GetTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTaskResponseObject); ok {
+		if err := validResponse.VisitGetTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateTask operation middleware
+func (sh *strictHandler) UpdateTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid) {
+	var request UpdateTaskRequestObject
+
+	request.Hid = hid
+	request.Tid = tid
+
+	var body UpdateTaskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateTask(ctx, request.(UpdateTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateTaskResponseObject); ok {
+		if err := validResponse.VisitUpdateTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompleteTask operation middleware
+func (sh *strictHandler) CompleteTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid) {
+	var request CompleteTaskRequestObject
+
+	request.Hid = hid
+	request.Tid = tid
+
+	var body CompleteTaskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompleteTask(ctx, request.(CompleteTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteTaskResponseObject); ok {
+		if err := validResponse.VisitCompleteTaskResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
