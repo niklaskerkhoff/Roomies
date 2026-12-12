@@ -121,16 +121,11 @@ func (s *Server) members(ctx context.Context, a access) ([]api.Member, error) {
 		m := r.Membership
 		members[i] = api.Member{
 			Id: m.ID, UserId: m.UserID, DisplayName: r.DisplayName, Role: api.Role(m.Role),
-			JoinedAt: date(m.JoinedAt), LeftAt: null(datePtr(m.LeftAt)), Active: activeOn(m, a.today), Character: character,
+			JoinedAt: date(m.JoinedAt), LeftAt: null(datePtr(m.LeftAt)), Active: store.ActiveOn(m, a.today), Character: character,
 			Absence: null(currentAbsence(absences, m.ID, a.today)),
 		}
 	}
 	return members, nil
-}
-
-// activeOn reports whether the membership covers the day: joined_at <= d < left_at.
-func activeOn(m db.Membership, d schedule.Day) bool {
-	return schedule.FromTime(m.JoinedAt) <= d && (m.LeftAt == nil || d < schedule.FromTime(*m.LeftAt))
 }
 
 // UpdateMember implements PATCH /households/{hid}/members/{mid}.

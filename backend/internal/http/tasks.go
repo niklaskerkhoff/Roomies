@@ -75,7 +75,7 @@ func (s *Server) activeMembers(ctx context.Context, a access) ([]uuid.UUID, erro
 	}
 	var ids []uuid.UUID
 	for _, r := range rows {
-		if activeOn(r.Membership, a.today) {
+		if store.ActiveOn(r.Membership, a.today) {
 			ids = append(ids, r.Membership.ID)
 		}
 	}
@@ -263,7 +263,7 @@ func (s *Server) CompleteTask(ctx context.Context, req api.CompleteTaskRequestOb
 	doer := a.member
 	if id := req.Body.DoerId; id != nil && *id != doer.ID {
 		doer, err = s.store.GetMembership(ctx, db.GetMembershipParams{ID: *id, HouseholdID: req.Hid})
-		if store.IsNotFound(err) || (err == nil && !activeOn(doer, a.today)) {
+		if store.IsNotFound(err) || (err == nil && !store.ActiveOn(doer, a.today)) {
 			return nil, invalid("the doer is not an active member")
 		} else if err != nil {
 			return nil, err

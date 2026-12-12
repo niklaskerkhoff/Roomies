@@ -76,6 +76,15 @@ type NotificationLog struct {
 	SentAt    time.Time
 }
 
+type PasswordResetToken struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	TokenHash []byte
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+}
+
 type PointsLedger struct {
 	ID           uuid.UUID
 	HouseholdID  uuid.UUID
@@ -93,6 +102,7 @@ type PushSubscription struct {
 	Endpoint  string
 	Payload   []byte
 	CreatedAt time.Time
+	SessionID *uuid.UUID
 }
 
 type Room struct {
@@ -105,12 +115,14 @@ type Room struct {
 }
 
 type Session struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash []byte
-	Kind      string
-	ExpiresAt time.Time
-	CreatedAt time.Time
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  []byte
+	Kind       string
+	ExpiresAt  time.Time
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	UserAgent  string
 }
 
 type ShopItem struct {
@@ -160,11 +172,13 @@ type TaskSetting struct {
 }
 
 type User struct {
-	ID           uuid.UUID
-	Email        string
-	PasswordHash string
-	DisplayName  string
-	CreatedAt    time.Time
+	ID              uuid.UUID
+	Email           string
+	PasswordHash    string
+	DisplayName     string
+	CreatedAt       time.Time
+	EmailVerifiedAt *time.Time
+	DeletedAt       *time.Time
 }
 
 type Voucher struct {

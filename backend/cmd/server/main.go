@@ -17,8 +17,10 @@ import (
 	"time"
 	_ "time/tzdata" // the runtime image has no zoneinfo
 
+	"roomies/internal/account"
 	"roomies/internal/config"
 	httpapi "roomies/internal/http"
+	"roomies/internal/maintenance"
 	"roomies/internal/notify"
 	"roomies/internal/realtime"
 	"roomies/internal/seed"
@@ -82,10 +84,17 @@ func serve(ctx context.Context) error {
 		go notifications.Run(ctx)
 	}
 
+	var reset account.ResetDelivery
+	if cfg.PasswordResetDelivery == config.ResetByEmail {
+		reset = account.EmailDelivery{}
+	}
+
+	go maintenance.Run(ctx, st, httpapi.SessionIdleTimeout)
+
 	hub := &realtime.Hub{}
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Hub: hub, Notify: notifications}).Handler(),
+		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Hub: hub, Notify: notifications, Reset: reset}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}

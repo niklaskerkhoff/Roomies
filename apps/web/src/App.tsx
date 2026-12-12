@@ -2,8 +2,9 @@ import { HouseholdScope, useCurrentHousehold, useMe, useOnline } from '@roomies/
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes } from 'react-router'
 import { HouseholdLink } from './pages/HouseholdLink'
-import { JoinPage, LoginPage, RegisterPage } from './pages/AuthPages'
+import { ForgotPasswordPage, JoinPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages'
 import { AbsencesPage } from './pages/AbsencesPage'
+import { AccountPage } from './pages/AccountPage'
 import { CharacterPage } from './pages/CharacterPage'
 import { FlatPage } from './pages/FlatPage'
 import { HomePage } from './pages/HomePage'
@@ -37,21 +38,36 @@ export function App() {
       </main>
     )
   }
-  const join = <Route path="/join/:token" element={<JoinPage />} />
+  // Targets of links that work with and without a session.
+  const links = (
+    <>
+      <Route path="/join/:token" element={<JoinPage />} />
+      <Route path="/reset/:token" element={<ResetPasswordPage />} />
+    </>
+  )
   if (!me.data) {
     return (
       <Routes>
-        {join}
+        {links}
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot" element={<ForgotPasswordPage />} />
         <Route path="*" element={<LoginPage />} />
       </Routes>
     )
   }
-  if (!household) return <Routes>{join}<Route path="*" element={<WelcomePage />} /></Routes>
+  if (!household) {
+    return (
+      <Routes>
+        {links}
+        <Route path="/account" element={<AccountPage back="/" />} />
+        <Route path="*" element={<WelcomePage />} />
+      </Routes>
+    )
+  }
   if (!household.hasCharacter) {
     return (
       <HouseholdScope id={household.id}>
-        <Routes>{join}<Route path="*" element={<CharacterPage firstTime />} /></Routes>
+        <Routes>{links}<Route path="*" element={<CharacterPage firstTime />} /></Routes>
       </HouseholdScope>
     )
   }
@@ -60,7 +76,7 @@ export function App() {
     // Remount everything when another household is selected.
     <HouseholdScope key={household.id} id={household.id}>
       <Routes>
-        {join}
+        {links}
         <Route path="/h/:hid/*" element={<HouseholdLink />} />
         <Route path="/character" element={<CharacterPage />} />
         <Route element={<Layout />}>
@@ -76,6 +92,7 @@ export function App() {
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/more" element={<MorePage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

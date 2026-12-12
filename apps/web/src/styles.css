@@ -156,6 +156,10 @@ legend { padding: 0; font-weight: 600; }
 .toast-host { position: fixed; inset: auto 0 calc(var(--nav-height) + 0.8rem + env(safe-area-inset-bottom)); z-index: 20; display: grid; justify-items: center; padding: 0 0.8rem; pointer-events: none; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 0.8rem; width: 100%; max-width: 32rem; padding: 0.4rem 0.4rem 0.4rem 0.8rem; background: var(--bg-deep); color: var(--paper); box-shadow: 0 0 0 4px var(--ink), 0 0 0 7px var(--paper); }
 
+/* dialog */
+.dialog { width: min(32rem, calc(100vw - 1.6rem)); max-height: calc(100dvh - 1.6rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 0; border: 0; background: none; color: inherit; overflow: auto; }
+.dialog::backdrop { background: rgb(30 28 49 / 75%); }
+
 /* states */
 .offline { position: sticky; top: 0; z-index: 10; padding: calc(0.4rem + env(safe-area-inset-top)) 0.8rem 0.4rem; background: var(--yellow); color: var(--ink); text-align: center; font-weight: 600; }
 .error-note { color: var(--red); font-weight: 600; }

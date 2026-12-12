@@ -2,48 +2,74 @@ package httpapi
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"net/mail"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"roomies/internal/auth"
+	"roomies/internal/config"
 	"roomies/internal/http/api"
 	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
 )
 
-const sessionLifetime = 90 * 24 * time.Hour
-
 // Register implements POST /auth/register.
 func (s *Server) Register(ctx context.Context, req api.RegisterRequestObject) (api.RegisterResponseObject, error) {
-	email := normalizeEmail(req.Body.Email)
-	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email || len(email) > 254 {
-		return nil, newProblem(http.StatusBadRequest, "invalid_email")
-	}
-	if n := utf8.RuneCountInString(req.Body.Password); n < 10 || n > 200 {
-		return nil, newProblem(http.StatusBadRequest, "invalid_password")
+	email, err := cleanEmail(req.Body.Email)
+	if err != nil {
+		return nil, err
 	}
 	name, err := cleanText("displayName", req.Body.DisplayName, 40)
 	if err != nil {
 		return nil, err
 	}
-	user, err := s.store.CreateUser(ctx, db.CreateUserParams{
-		ID: store.NewID(), Email: email, PasswordHash: auth.HashPassword(req.Body.Password), DisplayName: name,
+	if err := checkPassword(req.Body.Password, email, name); err != nil {
+		return nil, err
+	}
+	hash := auth.HashPassword(req.Body.Password)
+	var res api.SessionStartedJSONResponse
+	err = s.store.InTx(ctx, func(q *db.Queries) error {
+		if err := s.mayRegister(ctx, q, or(req.Body.InviteToken, "")); err != nil {
+			return err
+		}
+		user, err := q.CreateUser(ctx, db.CreateUserParams{ID: store.NewID(), Email: email, PasswordHash: hash, DisplayName: name})
+		if err != nil {
+			return err
+		}
+		res, err = s.startSession(ctx, q, user, req.Body.Transport)
+		return err
 	})
 	if store.IsUniqueViolation(err) {
 		return nil, newProblem(http.StatusConflict, "email_taken")
 	} else if err != nil {
 		return nil, err
 	}
-	res, err := s.startSession(ctx, user, req.Body.Transport)
-	if err != nil {
-		return nil, err
-	}
 	return api.Register201JSONResponse{SessionStartedJSONResponse: res}, nil
+}
+
+// mayRegister checks the registration mode. With `invite`, new users need a valid invite
+// link, except for the first one of the instance.
+func (s *Server) mayRegister(ctx context.Context, q *db.Queries, inviteToken string) error {
+	if s.cfg.RegistrationMode != config.RegistrationInvite {
+		return nil
+	}
+	if inviteToken != "" {
+		_, err := q.GetValidInvite(ctx, db.GetValidInviteParams{TokenHash: s.tokens.Hash(inviteToken), Now: s.now()})
+		if store.IsNotFound(err) {
+			return errInviteInvalid
+		}
+		return err
+	}
+	if err := q.LockRegistration(ctx); err != nil {
+		return err
+	}
+	hasUsers, err := q.HasUsers(ctx)
+	if err == nil && hasUsers {
+		return newProblem(http.StatusForbidden, "registration_closed")
+	}
+	return err
 }
 
 // Login implements POST /auth/login.
@@ -61,7 +87,7 @@ func (s *Server) Login(ctx context.Context, req api.LoginRequestObject) (api.Log
 	} else if !ok {
 		return nil, wrong
 	}
-	res, err := s.startSession(ctx, user, req.Body.Transport)
+	res, err := s.startSession(ctx, s.store.Queries, user, req.Body.Transport)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +100,7 @@ func (s *Server) Logout(ctx context.Context, _ api.LogoutRequestObject) (api.Log
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.DeleteSession(ctx, sess.id); err != nil {
+	if _, err := s.store.DeleteSession(ctx, db.DeleteSessionParams{ID: sess.id, UserID: sess.user.ID}); err != nil {
 		return nil, err
 	}
 	return api.Logout204Response{Headers: api.Logout204ResponseHeaders{SetCookie: s.cookie("", -1)}}, nil
@@ -123,37 +149,53 @@ func (s *Server) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject) (a
 	return api.UpdateMe200JSONResponse(toUser(user)), nil
 }
 
-func (s *Server) startSession(ctx context.Context, user db.User, transport *api.Transport) (api.SessionStartedJSONResponse, error) {
+// startSession signs the user in on the device of the current request.
+func (s *Server) startSession(ctx context.Context, q *db.Queries, user db.User, transport *api.Transport) (api.SessionStartedJSONResponse, error) {
 	kind := or(transport, api.Cookie)
 	if !kind.Valid() {
 		return api.SessionStartedJSONResponse{}, invalid("unknown transport")
 	}
 	now := s.now()
-	if err := s.store.DeleteExpiredSessions(ctx, now); err != nil {
-		slog.WarnContext(ctx, "delete expired sessions", "err", err)
-	}
 	token, hash := s.tokens.New()
 	expires := now.Add(sessionLifetime)
-	if err := s.store.CreateSession(ctx, db.CreateSessionParams{
-		ID: store.NewID(), UserID: user.ID, TokenHash: hash, Kind: string(kind), ExpiresAt: expires,
-	}); err != nil {
-		return api.SessionStartedJSONResponse{}, err
-	}
+	err := q.CreateSession(ctx, db.CreateSessionParams{
+		ID: store.NewID(), UserID: user.ID, TokenHash: hash, Kind: string(kind), ExpiresAt: expires, UserAgent: client(ctx).userAgent, Now: now,
+	})
+	return s.sessionStarted(user, kind, token, expires), err
+}
+
+// sessionStarted hands a new session token to the client.
+func (s *Server) sessionStarted(user db.User, kind api.Transport, token string, expires time.Time) api.SessionStartedJSONResponse {
 	res := api.SessionStartedJSONResponse{Body: api.Session{User: toUser(user), Token: null[string](nil), ExpiresAt: expires}}
 	if kind == api.Bearer {
 		res.Body.Token = null(&token)
 	} else {
 		res.Headers.SetCookie = s.cookie(token, int(sessionLifetime.Seconds()))
 	}
-	return res, nil
+	return res
+}
+
+func (s *Server) cookieName() string {
+	if s.cfg.SecureCookies() {
+		return secureCookiePrefix + sessionCookie
+	}
+	return sessionCookie
 }
 
 func (s *Server) cookie(token string, maxAge int) *string {
 	c := (&http.Cookie{
-		Name: sessionCookie, Value: token, Path: "/", MaxAge: maxAge,
+		Name: s.cookieName(), Value: token, Path: "/", MaxAge: maxAge,
 		HttpOnly: true, Secure: s.cfg.SecureCookies(), SameSite: http.SameSiteLaxMode,
 	}).String()
 	return &c
+}
+
+func cleanEmail(email string) (string, error) {
+	email = normalizeEmail(email)
+	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email || len(email) > 254 {
+		return "", newProblem(http.StatusBadRequest, "invalid_email")
+	}
+	return email, nil
 }
 
 func normalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }

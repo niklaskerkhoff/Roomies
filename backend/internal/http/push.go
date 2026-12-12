@@ -38,7 +38,7 @@ func (s *Server) SubscribePush(ctx context.Context, req api.SubscribePushRequest
 		return nil, err
 	}
 	err = s.store.UpsertPushSubscription(ctx, db.UpsertPushSubscriptionParams{
-		ID: store.NewID(), UserID: sess.user.ID, Kind: notify.KindWebPush, Endpoint: sub.Endpoint, Payload: payload,
+		ID: store.NewID(), UserID: sess.user.ID, SessionID: sess.id, Kind: notify.KindWebPush, Endpoint: sub.Endpoint, Payload: payload,
 	})
 	return api.SubscribePush204Response{}, err
 }

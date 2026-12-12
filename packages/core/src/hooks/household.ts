@@ -97,6 +97,7 @@ export function useInvite(token: string) {
   const { api } = useCore()
   return useQuery({
     queryKey: queryKeys.invite(token),
+    staleTime: Infinity, // the server limits how often links are looked up
     queryFn: () => unwrap(api.GET('/api/v1/invites/{token}', { params: { path: { token } } })),
   })
 }

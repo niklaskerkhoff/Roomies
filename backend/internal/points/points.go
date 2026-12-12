@@ -16,6 +16,7 @@ const (
 	ReasonTask             = "task"
 	ReasonPurchase         = "purchase"
 	ReasonVoucherFulfilled = "voucher_fulfilled"
+	ReasonAdjustment       = "adjustment"
 )
 
 // Deadline returns until when a completion earns points, nil for no limit. The time runs

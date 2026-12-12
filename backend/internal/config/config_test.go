@@ -30,6 +30,10 @@ func TestLoad(t *testing.T) {
 		{"missing secret", with("SESSION_SECRET", ""), true, false},
 		{"example secret on https", with("APP_BASE_URL", "https://wg.example.com", "SESSION_SECRET", "change-me"), true, true},
 		{"relative base url", with("APP_BASE_URL", "wg.example.com"), true, false},
+		{"invite mode", with("REGISTRATION_MODE", "invite"), false, false},
+		{"unknown registration mode", with("REGISTRATION_MODE", "closed"), true, false},
+		{"reset links by the operator", with("PASSWORD_RESET_DELIVERY", "admin"), false, false},
+		{"reset links by mail do not exist yet", with("PASSWORD_RESET_DELIVERY", "email"), true, false},
 		{"half a vapid pair", with("VAPID_PUBLIC_KEY", "abc"), true, false},
 	}
 	for _, tt := range tests {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"roomies/internal/account"
 	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
@@ -27,6 +28,7 @@ type Server struct {
 	tokens auth.Tokens
 	hub    *realtime.Hub
 	notify *notify.Service
+	reset  account.ResetDelivery
 	now    func() time.Time
 	ping   time.Duration
 }
@@ -37,16 +39,18 @@ var _ api.StrictServerInterface = (*Server)(nil)
 type Deps struct {
 	Config config.Config
 	Store  *store.Store
-	Hub    *realtime.Hub    // optional, to shut it down from outside
-	Notify *notify.Service  // defaults to a service that sends nothing
-	Now    func() time.Time // defaults to time.Now
+	Hub    *realtime.Hub   // optional, to shut it down from outside
+	Notify *notify.Service // defaults to a service that sends nothing
+	// Reset delivers reset links, nil if the operator does that.
+	Reset account.ResetDelivery
+	Now   func() time.Time // defaults to time.Now
 	// PingInterval is how often WebSocket clients are checked, 30 seconds by default.
 	PingInterval time.Duration
 }
 
 // New creates the API server.
 func New(d Deps) *Server {
-	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, notify: d.Notify, now: d.Now, ping: d.PingInterval}
+	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, notify: d.Notify, reset: d.Reset, now: d.Now, ping: d.PingInterval}
 	if s.hub == nil {
 		s.hub = &realtime.Hub{}
 	}
@@ -73,7 +77,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/ws", s.serveWS)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, errNotFound) })
 	mux.Handle("/", web.Handler(s.cfg.AssetDir))
-	return recoverPanics(logRequests(mux, securityHeaders(limitBody(s.csrf(s.authenticate(mux))))))
+	return recoverPanics(logRequests(mux, securityHeaders(limitBody(withClient(s.csrf(s.authenticate(mux)))))))
 }
 
 // GetHealth implements GET /healthz.
@@ -92,6 +96,25 @@ func limitBody(next http.Handler) http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 		next.ServeHTTP(w, r)
 	})
+}
+
+// clientInfo describes where a request comes from.
+type clientInfo struct {
+	userAgent string // shortened
+}
+
+type clientKey struct{}
+
+func withClient(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), clientKey{}, clientInfo{userAgent: shortUserAgent(r.UserAgent())})
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func client(ctx context.Context) clientInfo {
+	c, _ := ctx.Value(clientKey{}).(clientInfo)
+	return c
 }
 
 func securityHeaders(next http.Handler) http.Handler {

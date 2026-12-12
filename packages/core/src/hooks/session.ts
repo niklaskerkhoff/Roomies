@@ -38,9 +38,20 @@ export function useRegister() {
   })
 }
 
-export function useLogout() {
-  const { api, preferences, push } = useCore()
+/** Forgets everything about the user who was signed in on this device. */
+export function useForgetSession(): () => void {
+  const { preferences } = useCore()
   const client = useQueryClient()
+  return () => {
+    preferences.getState().setHouseholdId(null)
+    client.setQueryData(queryKeys.me, null)
+    client.removeQueries({ predicate: (query) => query.queryKey[0] !== queryKeys.me[0] && query.queryKey[0] !== queryKeys.config[0] })
+  }
+}
+
+export function useLogout() {
+  const { api, push } = useCore()
+  const forget = useForgetSession()
   return useMutation({
     mutationFn: async () => {
       // The next person on this device must not get notifications for this one.
@@ -53,11 +64,7 @@ export function useLogout() {
       }
       await unwrap(api.POST('/api/v1/auth/logout'))
     },
-    onSuccess: () => {
-      preferences.getState().setHouseholdId(null)
-      client.setQueryData(queryKeys.me, null)
-      client.removeQueries({ predicate: (query) => query.queryKey[0] !== queryKeys.me[0] })
-    },
+    onSuccess: forget,
   })
 }
 

@@ -1,6 +1,9 @@
 /** Keys of all cached queries. Household data is nested below the household id. */
 export const queryKeys = {
+  config: ['config'] as const,
   me: ['me'] as const,
+  devices: ['devices'] as const,
+  resetLink: (token: string) => ['reset', token] as const,
   pushStatus: ['push', 'status'] as const,
   notificationPreferences: ['push', 'preferences'] as const,
   invite: (token: string) => ['invite', token] as const,

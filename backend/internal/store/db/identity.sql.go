@@ -107,8 +107,8 @@ func (q *Queries) CreateMembership(ctx context.Context, arg CreateMembershipPara
 }
 
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (id, user_id, token_hash, kind, expires_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO sessions (id, user_id, token_hash, kind, expires_at, created_at, last_used_at, user_agent)
+VALUES ($1, $2, $3, $4, $5, $7, $7, $6)
 `
 
 type CreateSessionParams struct {
@@ -117,6 +117,8 @@ type CreateSessionParams struct {
 	TokenHash []byte
 	Kind      string
 	ExpiresAt time.Time
+	UserAgent string
+	Now       time.Time
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
@@ -126,6 +128,8 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.TokenHash,
 		arg.Kind,
 		arg.ExpiresAt,
+		arg.UserAgent,
+		arg.Now,
 	)
 	return err
 }
@@ -133,7 +137,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, email, password_hash, display_name)
 VALUES ($1, $2, $3, $4)
-RETURNING id, email, password_hash, display_name, created_at
+RETURNING id, email, password_hash, display_name, created_at, email_verified_at, deleted_at
 `
 
 type CreateUserParams struct {
@@ -157,26 +161,70 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.PasswordHash,
 		&i.DisplayName,
 		&i.CreatedAt,
+		&i.EmailVerifiedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
-DELETE FROM sessions WHERE expires_at <= $1
+DELETE FROM sessions WHERE expires_at <= $1 OR last_used_at <= $2
 `
 
-func (q *Queries) DeleteExpiredSessions(ctx context.Context, now time.Time) error {
-	_, err := q.db.Exec(ctx, deleteExpiredSessions, now)
+type DeleteExpiredSessionsParams struct {
+	Now       time.Time
+	IdleSince time.Time
+}
+
+func (q *Queries) DeleteExpiredSessions(ctx context.Context, arg DeleteExpiredSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteExpiredSessions, arg.Now, arg.IdleSince)
 	return err
 }
 
-const deleteSession = `-- name: DeleteSession :exec
-DELETE FROM sessions WHERE id = $1
+const deleteOtherSessions = `-- name: DeleteOtherSessions :execrows
+DELETE FROM sessions WHERE user_id = $1 AND id <> $2
 `
 
-func (q *Queries) DeleteSession(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteSession, id)
-	return err
+type DeleteOtherSessionsParams struct {
+	UserID uuid.UUID
+	Keep   uuid.UUID
+}
+
+func (q *Queries) DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOtherSessions, arg.UserID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteSession = `-- name: DeleteSession :execrows
+DELETE FROM sessions WHERE id = $1 AND user_id = $2
+`
+
+type DeleteSessionParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSession, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUserSessions = `-- name: DeleteUserSessions :execrows
+DELETE FROM sessions WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserSessions(ctx context.Context, userID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserSessions, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getActiveMembership = `-- name: GetActiveMembership :one
@@ -264,38 +312,54 @@ func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (M
 }
 
 const getSession = `-- name: GetSession :one
-SELECT s.id, u.id, u.email, u.password_hash, u.display_name, u.created_at
+SELECT s.id, s.user_id, s.token_hash, s.kind, s.expires_at, s.created_at, s.last_used_at, s.user_agent, u.id, u.email, u.password_hash, u.display_name, u.created_at, u.email_verified_at, u.deleted_at
 FROM sessions s JOIN users u ON u.id = s.user_id
-WHERE s.token_hash = $1 AND s.kind = $2 AND s.expires_at > $3
+WHERE s.token_hash = $1 AND s.kind = $2
+  AND s.expires_at > $3 AND s.last_used_at > $4
 `
 
 type GetSessionParams struct {
 	TokenHash []byte
 	Kind      string
 	Now       time.Time
+	IdleSince time.Time
 }
 
 type GetSessionRow struct {
-	ID   uuid.UUID
-	User User
+	Session Session
+	User    User
 }
 
 func (q *Queries) GetSession(ctx context.Context, arg GetSessionParams) (GetSessionRow, error) {
-	row := q.db.QueryRow(ctx, getSession, arg.TokenHash, arg.Kind, arg.Now)
+	row := q.db.QueryRow(ctx, getSession,
+		arg.TokenHash,
+		arg.Kind,
+		arg.Now,
+		arg.IdleSince,
+	)
 	var i GetSessionRow
 	err := row.Scan(
-		&i.ID,
+		&i.Session.ID,
+		&i.Session.UserID,
+		&i.Session.TokenHash,
+		&i.Session.Kind,
+		&i.Session.ExpiresAt,
+		&i.Session.CreatedAt,
+		&i.Session.LastUsedAt,
+		&i.Session.UserAgent,
 		&i.User.ID,
 		&i.User.Email,
 		&i.User.PasswordHash,
 		&i.User.DisplayName,
 		&i.User.CreatedAt,
+		&i.User.EmailVerifiedAt,
+		&i.User.DeletedAt,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, display_name, created_at FROM users WHERE email = $1
+SELECT id, email, password_hash, display_name, created_at, email_verified_at, deleted_at FROM users WHERE email = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -307,6 +371,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.PasswordHash,
 		&i.DisplayName,
 		&i.CreatedAt,
+		&i.EmailVerifiedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -344,6 +410,17 @@ SELECT EXISTS (
 
 func (q *Queries) HasLaterMembership(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, hasLaterMembership, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const hasUsers = `-- name: HasUsers :one
+SELECT EXISTS (SELECT 1 FROM users WHERE deleted_at IS NULL)
+`
+
+func (q *Queries) HasUsers(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasUsers)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -423,6 +500,53 @@ func (q *Queries) ListMembers(ctx context.Context, householdID uuid.UUID) ([]Lis
 	return items, nil
 }
 
+const listSessions = `-- name: ListSessions :many
+SELECT id, user_id, token_hash, kind, expires_at, created_at, last_used_at, user_agent FROM sessions
+WHERE user_id = $1 AND expires_at > $2 AND last_used_at > $3
+ORDER BY (id = $4) DESC, last_used_at DESC, id DESC
+`
+
+type ListSessionsParams struct {
+	UserID    uuid.UUID
+	Now       time.Time
+	IdleSince time.Time
+	CurrentID uuid.UUID
+}
+
+func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]Session, error) {
+	rows, err := q.db.Query(ctx, listSessions,
+		arg.UserID,
+		arg.Now,
+		arg.IdleSince,
+		arg.CurrentID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Session{}
+	for rows.Next() {
+		var i Session
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.TokenHash,
+			&i.Kind,
+			&i.ExpiresAt,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.UserAgent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserHouseholds = `-- name: ListUserHouseholds :many
 SELECT h.id, h.name, m.id AS membership_id, m.role,
        EXISTS (SELECT 1 FROM characters c WHERE c.membership_id = m.id) AS has_character
@@ -489,6 +613,69 @@ func (q *Queries) LockHousehold(ctx context.Context, id uuid.UUID) (Household, e
 	return i, err
 }
 
+const lockRegistration = `-- name: LockRegistration :exec
+SELECT pg_advisory_xact_lock(7066634)
+`
+
+// Serializes registrations of an instance without users: only one person can be the first.
+func (q *Queries) LockRegistration(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockRegistration)
+	return err
+}
+
+const renewSession = `-- name: RenewSession :exec
+UPDATE sessions SET token_hash = $2, expires_at = $3, last_used_at = $4 WHERE id = $1
+`
+
+type RenewSessionParams struct {
+	ID        uuid.UUID
+	TokenHash []byte
+	ExpiresAt time.Time
+	Now       time.Time
+}
+
+func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) error {
+	_, err := q.db.Exec(ctx, renewSession,
+		arg.ID,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.Now,
+	)
+	return err
+}
+
+const sessionExists = `-- name: SessionExists :one
+SELECT EXISTS (SELECT 1 FROM sessions WHERE id = $1 AND expires_at > $2 AND last_used_at > $3)
+`
+
+type SessionExistsParams struct {
+	ID        uuid.UUID
+	Now       time.Time
+	IdleSince time.Time
+}
+
+func (q *Queries) SessionExists(ctx context.Context, arg SessionExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, sessionExists, arg.ID, arg.Now, arg.IdleSince)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const touchSession = `-- name: TouchSession :exec
+UPDATE sessions SET last_used_at = $3, user_agent = $2 WHERE id = $1
+`
+
+type TouchSessionParams struct {
+	ID        uuid.UUID
+	UserAgent string
+	Now       time.Time
+}
+
+func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) error {
+	_, err := q.db.Exec(ctx, touchSession, arg.ID, arg.UserAgent, arg.Now)
+	return err
+}
+
 const updateHousehold = `-- name: UpdateHousehold :one
 UPDATE households SET name = $2, timezone = $3 WHERE id = $1 RETURNING id, name, timezone, created_at
 `
@@ -537,7 +724,7 @@ func (q *Queries) UpdateMembership(ctx context.Context, arg UpdateMembershipPara
 }
 
 const updateUserName = `-- name: UpdateUserName :one
-UPDATE users SET display_name = $2 WHERE id = $1 RETURNING id, email, password_hash, display_name, created_at
+UPDATE users SET display_name = $2 WHERE id = $1 RETURNING id, email, password_hash, display_name, created_at, email_verified_at, deleted_at
 `
 
 type UpdateUserNameParams struct {
@@ -554,6 +741,8 @@ func (q *Queries) UpdateUserName(ctx context.Context, arg UpdateUserNameParams) 
 		&i.PasswordHash,
 		&i.DisplayName,
 		&i.CreatedAt,
+		&i.EmailVerifiedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }

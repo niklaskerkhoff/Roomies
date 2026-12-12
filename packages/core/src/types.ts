@@ -2,6 +2,8 @@ import type { components } from '@roomies/api'
 
 type Schemas = components['schemas']
 
+export type Device = Schemas['Device']
+export type EmailChange = Schemas['EmailChange']
 export type Household = Schemas['Household']
 export type HouseholdPatch = Schemas['HouseholdPatch']
 export type Invite = Schemas['Invite']
@@ -28,6 +30,7 @@ export type TaskPatch = Schemas['TaskPatch']
 export type LedgerEntry = Schemas['LedgerEntry']
 export type NotificationPreferences = Schemas['NotificationPreferences']
 export type NotificationType = Schemas['NotificationType']
+export type PasswordChange = Schemas['PasswordChange']
 export type PushSubscription = Schemas['PushSubscription']
 export type Points = Schemas['Points']
 export type ShopItem = Schemas['ShopItem']

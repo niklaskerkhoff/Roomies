@@ -164,7 +164,7 @@ func (s *Service) members(ctx context.Context, household db.Household, now time.
 	res := map[uuid.UUID]member{}
 	for _, r := range rows {
 		m := r.Membership
-		if schedule.FromTime(m.JoinedAt) <= today && (m.LeftAt == nil || today < schedule.FromTime(*m.LeftAt)) {
+		if store.ActiveOn(m, today) {
 			res[m.ID] = member{userID: m.UserID, name: r.DisplayName}
 		}
 	}

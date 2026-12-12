@@ -8,6 +8,8 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
+
+	"roomies/internal/store/db"
 )
 
 const wsWriteTimeout = 10 * time.Second
@@ -65,10 +67,22 @@ func (s *Server) wsWrite(ctx context.Context, conn *websocket.Conn, msg []byte) 
 	return conn.Write(ctx, websocket.MessageText, msg)
 }
 
-// wsCheck detects dead connections and members who have moved out in the meantime.
+// wsCheck detects dead connections, revoked sessions and members who have moved out in the
+// meantime.
 func (s *Server) wsCheck(ctx context.Context, conn *websocket.Conn, hid uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, wsWriteTimeout)
 	defer cancel()
+	sess, err := currentSession(ctx)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	signedIn, err := s.store.SessionExists(ctx, db.SessionExistsParams{ID: sess.id, Now: now, IdleSince: now.Add(-SessionIdleTimeout)})
+	if err != nil {
+		return err
+	} else if !signedIn {
+		return errUnauthenticated
+	}
 	if _, err := s.access(ctx, hid); err != nil {
 		return err
 	}

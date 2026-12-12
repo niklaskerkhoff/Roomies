@@ -1,6 +1,5 @@
 import {
-  useCreateInvite, useCurrentHousehold, useHousehold, useLogout, useMe, useSelectHousehold, useUpdateHousehold, useUpdateMe,
-  useUpdateMember, type Household, type Member,
+  useCreateInvite, useCurrentHousehold, useHousehold, useLogout, useMe, useSelectHousehold, useUpdateHousehold, useUpdateMember, type Household, type Member,
 } from '@roomies/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,25 +8,8 @@ import { formatDay } from '../ui/format'
 import { NotificationsPanel } from './NotificationsPanel'
 import { PausedTasksPanel } from './PausedTasksPanel'
 import { RoomsPanel } from './RoomsPanel'
+import { NameForm } from '../ui/NameForm'
 import { Button, ButtonLink, ErrorNote, Field, Input, Page, Panel, QueryView, Select } from '../ui'
-
-/** Text field with its own save button. */
-function NameForm({ label, value, maxLength, mutation }: {
-  label: string
-  value: string
-  maxLength: number
-  mutation: { mutate: (name: string) => void; isPending: boolean; error: unknown }
-}) {
-  const { t } = useTranslation()
-  const [name, setName] = useState(value)
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); mutation.mutate(name) }}>
-      <Field label={label}><Input value={name} maxLength={maxLength} required onChange={(e) => setName(e.target.value)} /></Field>
-      <ErrorNote error={mutation.error} />
-      {name !== value && <Button type="submit" variant="primary" busy={mutation.isPending}>{t('common.save')}</Button>}
-    </form>
-  )
-}
 
 function InvitePanel() {
   const { t } = useTranslation()
@@ -133,12 +115,11 @@ export function SettingsPage() {
   const household = useHousehold()
   const current = useCurrentHousehold()
   const select = useSelectHousehold()
-  const updateMe = useUpdateMe()
   const logout = useLogout()
   return (
     <Page title={t('settings.title')} back="/more">
       <Panel title={t('settings.profile')}>
-        {me && <NameForm key={me.user.displayName} label={t('auth.name')} value={me.user.displayName} maxLength={40} mutation={updateMe} />}
+        <ButtonLink to="/account">{t('account.title')}</ButtonLink>
         <ButtonLink to="/character">{t('character.title')}</ButtonLink>
       </Panel>
       <NotificationsPanel />

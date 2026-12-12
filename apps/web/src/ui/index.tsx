@@ -1,5 +1,5 @@
 import { ApiError } from '@roomies/core'
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, type LinkProps } from 'react-router'
 
@@ -59,6 +59,32 @@ export function Field({ label, hint, children }: { label: ReactNode; hint?: Reac
 
 export const Input = (props: InputHTMLAttributes<HTMLInputElement>) => <input className="input" {...props} />
 export const Select = (props: SelectHTMLAttributes<HTMLSelectElement>) => <select className="input" {...props} />
+
+/** Password input for choosing a new password. The server checks the rest of the rules. */
+export function NewPasswordField({ label }: { label: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <Field label={label} hint={t('auth.passwordHint')}>
+      <Input name="password" type="password" autoComplete="new-password" minLength={10} maxLength={200} required />
+    </Field>
+  )
+}
+
+/** Modal dialog, shown as long as it is rendered. */
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    if (dialog.showModal) dialog.showModal()
+    else dialog.open = true // jsdom
+    return () => dialog.close?.()
+  }, [])
+  return (
+    <dialog ref={ref} className="dialog" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose() }}>
+      <Panel title={title}>{children}</Panel>
+    </dialog>
+  )
+}
 
 export function Checkbox({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode }) {
   return (

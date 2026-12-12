@@ -16,10 +16,12 @@ func TestRegisterValidation(t *testing.T) {
 		return obj{"email": email, "password": password, "displayName": name}
 	}
 	a := e.anonymous()
-	a.fails("POST", "/auth/register", body(" ANNA@example.com ", "password123", "A"), 409, "email_taken")
-	a.fails("POST", "/auth/register", body("nope", "password123", "A"), 400, "invalid_email")
-	a.fails("POST", "/auth/register", body("b@example.com", "short", "A"), 400, "invalid_password")
-	a.fails("POST", "/auth/register", body("b@example.com", "password123", "  "), 400, "invalid_request")
+	a.fails("POST", "/auth/register", body(" ANNA@example.com ", testPassword, "A"), 409, "email_taken")
+	a.fails("POST", "/auth/register", body("nope", testPassword, "A"), 400, "invalid_email")
+	a.fails("POST", "/auth/register", body("b@example.com", "short", "A"), 400, "password_too_short")
+	a.fails("POST", "/auth/register", body("b@example.com", "Password123", "A"), 400, "password_too_common")
+	a.fails("POST", "/auth/register", body("b@example.com", "ich-bin-berta", "Berta"), 400, "password_too_personal")
+	a.fails("POST", "/auth/register", body("b@example.com", testPassword, "  "), 400, "invalid_request")
 	a.fails("POST", "/auth/register", nil, 400, "invalid_request")
 }
 
@@ -33,7 +35,7 @@ func TestBearerSession(t *testing.T) {
 	e.anonymous().fails("POST", "/auth/login", login("nobody@example.com", "wrong"), 401, "invalid_credentials")
 
 	var s api.Session
-	e.anonymous().do("POST", "/auth/login", login("Anna@Example.com", "password123"), 200, &s)
+	e.anonymous().do("POST", "/auth/login", login("Anna@Example.com", testPassword), 200, &s)
 	c := client{e: e, token: s.Token.MustGet()}
 
 	var me api.Me
@@ -54,10 +56,16 @@ func TestBearerSession(t *testing.T) {
 func TestSessionExpires(t *testing.T) {
 	e := newEnv(t)
 	c := e.register("Anna")
-	e.advanceDays(89)
-	c.do("GET", "/me", nil, 200, nil)
-	e.advanceDays(2)
+	for range 3 { // used regularly
+		e.advanceDays(29)
+		c.do("GET", "/me", nil, 200, nil)
+	}
+	e.advanceDays(4)
 	c.fails("GET", "/me", nil, 401, "unauthenticated")
+
+	idle := e.login("anna@example.com", testPassword)
+	e.advanceDays(30)
+	idle.fails("GET", "/me", nil, 401, "unauthenticated")
 }
 
 func TestCookieSessionAndCSRF(t *testing.T) {
@@ -75,12 +83,12 @@ func TestCookieSessionAndCSRF(t *testing.T) {
 		return rec
 	}
 
-	rec := send("POST", "/auth/register", `{"email":"a@example.com","password":"password123","displayName":"A"}`, nil)
+	rec := send("POST", "/auth/register", `{"email":"a@example.com","password":"`+testPassword+`","displayName":"A"}`, nil)
 	if rec.Code != 201 || !strings.Contains(rec.Body.String(), `"token":null`) {
 		t.Fatalf("register = %d %s", rec.Code, rec.Body)
 	}
 	cookie := rec.Result().Cookies()[0]
-	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" {
+	if cookie.Name != "__Host-roomies_session" || cookie.Domain != "" || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" {
 		t.Errorf("cookie attributes: %+v", cookie)
 	}
 	plain := &http.Cookie{Name: cookie.Name, Value: cookie.Value}

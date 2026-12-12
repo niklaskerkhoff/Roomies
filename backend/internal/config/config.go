@@ -20,7 +20,18 @@ type Config struct {
 	VAPIDPrivateKey string
 	VAPIDSubject    string
 	AssetDir        string
+
+	RegistrationMode      string // RegistrationOpen or RegistrationInvite
+	PasswordResetDelivery string // ResetByAdmin, later also ResetByEmail
 }
+
+// Values of REGISTRATION_MODE and PASSWORD_RESET_DELIVERY.
+const (
+	RegistrationOpen   = "open"
+	RegistrationInvite = "invite"
+	ResetByAdmin       = "admin"
+	ResetByEmail       = "email"
+)
 
 // Production reports whether the server runs in production mode.
 func (c Config) Production() bool { return c.Env == "production" }
@@ -47,6 +58,9 @@ func load(getenv func(string) string) (Config, error) {
 		VAPIDPrivateKey: get("VAPID_PRIVATE_KEY", ""),
 		VAPIDSubject:    get("VAPID_SUBJECT", ""),
 		AssetDir:        get("ASSET_DIR", ""),
+
+		RegistrationMode:      get("REGISTRATION_MODE", RegistrationOpen),
+		PasswordResetDelivery: get("PASSWORD_RESET_DELIVERY", ResetByAdmin),
 	}
 
 	var errs []error
@@ -64,6 +78,17 @@ func load(getenv func(string) string) (Config, error) {
 	// The example value is public, so it must never protect a real deployment.
 	if c.Production() && base != nil && base.Scheme == "https" && c.SessionSecret == "change-me" {
 		errs = append(errs, errors.New("SESSION_SECRET still has the example value"))
+	}
+	if c.RegistrationMode != RegistrationOpen && c.RegistrationMode != RegistrationInvite {
+		errs = append(errs, fmt.Errorf("REGISTRATION_MODE must be %s or %s", RegistrationOpen, RegistrationInvite))
+	}
+	switch c.PasswordResetDelivery {
+	case ResetByAdmin:
+	case ResetByEmail:
+		// Better no start than users waiting for a mail that never comes.
+		errs = append(errs, errors.New("PASSWORD_RESET_DELIVERY=email is not implemented yet"))
+	default:
+		errs = append(errs, fmt.Errorf("PASSWORD_RESET_DELIVERY must be %s", ResetByAdmin))
 	}
 	if (c.VAPIDPublicKey == "") != (c.VAPIDPrivateKey == "") {
 		errs = append(errs, errors.New("VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must be set together"))

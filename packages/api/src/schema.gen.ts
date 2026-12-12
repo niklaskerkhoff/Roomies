@@ -69,6 +69,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password-reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a reset link
+         * @description Always answers 202, whether the address is known or not. What happens depends on
+         *     `passwordReset` of `/api/v1/config`: with `admin` nothing is sent, the operator of the
+         *     instance creates the link.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret token of an invite or reset link */
+                token: components["parameters"]["token"];
+            };
+            cookie?: never;
+        };
+        /** Check whether a reset link is still valid */
+        get: operations["checkPasswordReset"];
+        put?: never;
+        /** Set a new password with a reset link, ends all sessions and starts a new one */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings of this instance that the login screens need */
+        get: operations["getConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -84,6 +144,114 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the password, ends all other sessions and renews the token of this one */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move out everywhere and anonymize the account
+         * @description Households without any other member are deleted. Fails with `sole_admin` if another
+         *     household would be left without an admin.
+         */
+        post: operations["deleteAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All personal data of the current user as a download */
+        get: operations["exportMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devices on which the current user is signed in, this one first */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        /** Sign out on all other devices */
+        delete: operations["revokeOtherSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["sessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Sign out on one device */
+        delete: operations["revokeSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/households": {
@@ -149,7 +317,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Invite token */
+                /** @description Secret token of an invite or reset link */
                 token: components["parameters"]["token"];
             };
             cookie?: never;
@@ -169,7 +337,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Invite token */
+                /** @description Secret token of an invite or reset link */
                 token: components["parameters"]["token"];
             };
             cookie?: never;
@@ -718,10 +886,31 @@ export interface components {
             email: string;
             password: string;
             displayName: string;
+            /** @description Token of an invite link, required if `registrationMode` is `invite` */
+            inviteToken?: string;
             transport?: components["schemas"]["Transport"];
         };
         LoginRequest: {
             email: string;
+            password: string;
+            transport?: components["schemas"]["Transport"];
+        };
+        PublicConfig: {
+            /**
+             * @description `invite`: new accounts need an invite link. Reported as `open` while there is no user yet.
+             * @enum {string}
+             */
+            registrationMode: "open" | "invite";
+            /**
+             * @description Who delivers the link for a forgotten password
+             * @enum {string}
+             */
+            passwordReset: "admin" | "email";
+        };
+        PasswordResetRequest: {
+            email: string;
+        };
+        PasswordReset: {
             password: string;
             transport?: components["schemas"]["Transport"];
         };
@@ -743,6 +932,94 @@ export interface components {
         };
         MePatch: {
             displayName: string;
+        };
+        PasswordChange: {
+            currentPassword: string;
+            newPassword: string;
+        };
+        EmailChange: {
+            currentPassword: string;
+            email: string;
+        };
+        AccountDelete: {
+            currentPassword: string;
+        };
+        Device: {
+            /** Format: uuid */
+            id: string;
+            /** @description Such as `Safari`, empty if unknown */
+            browser: string;
+            /** @description Such as `iPhone`, empty if unknown */
+            platform: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Accurate to 5 minutes
+             */
+            lastUsedAt: string;
+            /** @description This request belongs to the session */
+            current: boolean;
+        };
+        MyData: {
+            /** Format: date-time */
+            exportedAt: string;
+            user: components["schemas"]["ProfileData"];
+            memberships: components["schemas"]["MembershipData"][];
+        };
+        ProfileData: {
+            email: string;
+            displayName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MembershipData: {
+            household: string;
+            role: components["schemas"]["Role"];
+            /** Format: date */
+            joinedAt: string;
+            /** Format: date */
+            leftAt: string | null;
+            character: components["schemas"]["CharacterConfig"] | null;
+            completions: components["schemas"]["CompletionData"][];
+            absences: components["schemas"]["AbsenceData"][];
+            points: components["schemas"]["PointsData"][];
+            vouchers: components["schemas"]["VoucherData"][];
+            shoppingItems: components["schemas"]["ShoppingItemData"][];
+        };
+        CompletionData: {
+            task: string;
+            /** Format: date-time */
+            completedAt: string;
+            pointsAwarded: number;
+            undone: boolean;
+        };
+        AbsenceData: {
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string | null;
+            note: string;
+        };
+        PointsData: {
+            delta: number;
+            reason: string;
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        VoucherData: {
+            title: string;
+            cost: number;
+            status: string;
+            /** Format: date-time */
+            purchasedAt: string;
+        };
+        ShoppingItemData: {
+            name: string;
+            quantity: string | null;
+            /** Format: date-time */
+            addedAt: string;
         };
         MyHousehold: {
             /** Format: uuid */
@@ -1184,7 +1461,8 @@ export interface components {
         hid: string;
         /** @description Membership id */
         mid: string;
-        /** @description Invite token */
+        sessionId: string;
+        /** @description Secret token of an invite or reset link */
         token: string;
         /** @description Absence id */
         aid: string;
@@ -1280,6 +1558,92 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    checkPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret token of an invite or reset link */
+                token: components["parameters"]["token"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Valid */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret token of an invite or reset link */
+                token: components["parameters"]["token"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordReset"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SessionStarted"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -1322,6 +1686,155 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["User"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SessionStarted"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    changeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDelete"];
+            };
+        };
+        responses: {
+            /** @description Account deleted */
+            204: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    exportMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyData"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["sessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };
@@ -1436,7 +1949,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Invite token */
+                /** @description Secret token of an invite or reset link */
                 token: components["parameters"]["token"];
             };
             cookie?: never;
@@ -1460,7 +1973,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Invite token */
+                /** @description Secret token of an invite or reset link */
                 token: components["parameters"]["token"];
             };
             cookie?: never;

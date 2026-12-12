@@ -10,6 +10,10 @@ import { MemoryRouter } from 'react-router'
 HTMLCanvasElement.prototype.getContext = () => null
 
 export type Routes = Record<string, unknown>
+/** Route value for an error answer. */
+export class Problem {
+  constructor(readonly status: number, readonly code: string, readonly headers: Record<string, string> = {}) {}
+}
 export interface RecordedRequest { route: string; body: unknown }
 
 /**
@@ -22,9 +26,12 @@ export function renderApp(ui: ReactNode, { path = '/', routes = {}, push }: { pa
     const route = `${request.method} ${new URL(request.url).pathname.replace('/api/v1', '')}`
     const text = await request.text()
     requests.push({ route, body: text ? JSON.parse(text) : undefined })
-    const found = route in routes
-    const body = found ? routes[route] : { type: 'about:blank', title: 'Unauthorized', status: 401, code: 'unauthenticated' }
-    return new Response(JSON.stringify(body), { status: found ? 200 : 401, headers: { 'Content-Type': 'application/json' } })
+    const body = route in routes ? routes[route] : new Problem(401, 'unauthenticated')
+    if (body instanceof Problem) {
+      const { status, code, headers } = body
+      return new Response(JSON.stringify({ type: 'about:blank', title: code, status, code }), { status, headers: { 'Content-Type': 'application/problem+json', ...headers } })
+    }
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }
   const storage = new Map<string, string>()
   const services = {
