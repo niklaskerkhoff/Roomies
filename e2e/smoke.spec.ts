@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { createRoom, createTask, foundHousehold, joinHousehold } from './helpers'
+import { expect } from '@playwright/test'
+import { createRoom, createTask, foundHousehold, joinHousehold, test } from './helpers'
 
 test('two people share chores: takeover, live update and undo', async ({ page: anna, browser }) => {
   await foundHousehold(anna)

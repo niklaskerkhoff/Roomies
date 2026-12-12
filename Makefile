@@ -17,7 +17,7 @@ DEV_ENV := APP_ENV=development LISTEN_ADDR=127.0.0.1:$(BACKEND_PORT) APP_BASE_UR
 
 .DEFAULT_GOAL := help
 .PHONY: help need-go need-pnpm deps db dev down gen check-gen test test-go test-web e2e lint fmt audit \
-	migrate-new seed vapid sprites builder build check-image docker-clean
+	migrate-new seed vapid sprites screenshots builder build check-image docker-clean
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{split($$1, t, ":"); printf "  %-14s %s\n", t[1], $$2}'
@@ -82,6 +82,11 @@ seed: need-go db ## Create the demo household in the dev database
 vapid: need-go ## Generate VAPID keys for Web Push
 	@cd backend && go run ./cmd/server gen-vapid
 
+# Needs `make dev` and `make seed`. Chromium maps localhost to the host of the container.
+screenshots: deps ## Regenerate the screenshots for the install dialog from the demo household
+	docker run --rm --add-host host.docker.internal:host-gateway -v "$(CURDIR)":/app -w /app -e WEB_PORT=$(WEB_PORT) \
+		mcr.microsoft.com/playwright:v1.66.0-noble node tools/screenshots.mjs
+
 sprites: ## Regenerate placeholder sprites and app icons
 	node tools/sprites/generate.mjs
 
@@ -92,11 +97,15 @@ build: builder ## Build the production image for this machine's architecture
 	docker buildx build --builder $(BUILDER) --load -t $(IMAGE) -f docker/Dockerfile .
 
 # Secrets must never be baked into the image.
-check-image: ## Fail if the image contains environment variables that are not expected
+check-image: build ## Fail if the image contains environment variables that are not expected
 	@unknown=$$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $(IMAGE) | cut -d= -f1 | grep -vxE 'PATH|SSL_CERT_FILE|'); \
 	test -z "$$unknown" || { echo "unexpected variables in the image:" $$unknown; exit 1; }
 
-e2e: deps build check-image ## Playwright smoke tests against the production image
+# The tests run the admin commands with the binary from the image.
+e2e/.bin/server: build
+	@mkdir -p e2e/.bin; id=$$(docker create $(IMAGE)) && docker cp -q $$id:/server $@; docker rm $$id >/dev/null
+
+e2e: deps build check-image e2e/.bin/server ## Playwright smoke tests against the production image
 	docker compose -f compose.e2e.yaml up --exit-code-from e2e --abort-on-container-exit; \
 	status=$$?; docker compose -f compose.e2e.yaml down -v; exit $$status
 

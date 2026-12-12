@@ -1,12 +1,43 @@
-import { expect, type Browser, type Page } from '@playwright/test'
+import { expect, test as base, type Browser, type Page } from '@playwright/test'
+import { randomInt } from 'node:crypto'
+
+const part = () => randomInt(1, 255)
+
+/** Every test has an address of its own and fails if anything violates the content security policy. */
+export const test = base.extend<{ csp: void }>({
+  // eslint-disable-next-line no-empty-pattern -- required by Playwright
+  extraHTTPHeaders: async ({}, provide) => provide({ 'X-Forwarded-For': `10.${part()}.${part()}.${part()}` }),
+  csp: [async ({ context }, provide) => {
+    const violations: string[] = []
+    await context.exposeFunction('reportViolation', (text: string) => violations.push(text))
+    await context.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        (window as unknown as { reportViolation(text: string): void }).reportViolation(`${event.violatedDirective}: ${event.blockedURI} on ${location.pathname}`)
+      })
+    })
+    await provide()
+    expect(violations).toEqual([])
+  }, { auto: true }],
+})
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-async function register(page: Page, name: string) {
+export interface Account { email: string; password: string }
+
+async function register(page: Page, name: string): Promise<Account> {
+  const account = { email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`, password: crypto.randomUUID() }
   await page.getByLabel('Dein Name').fill(name)
-  await page.getByLabel('E-Mail').fill(`${name.toLowerCase()}-${crypto.randomUUID()}@example.com`)
-  await page.getByLabel('Passwort').fill(crypto.randomUUID())
+  await page.getByLabel('E-Mail').fill(account.email)
+  await page.getByLabel('Passwort').fill(account.password)
   await button(page, 'Registrieren').click()
+  return account
+}
+
+export async function login(page: Page, { email, password }: Account) {
+  await page.goto('/login')
+  await page.getByLabel('E-Mail').fill(email)
+  await page.getByLabel('Passwort').fill(password)
+  await button(page, 'Anmelden').click()
 }
 
 async function createCharacter(page: Page) {
@@ -17,12 +48,13 @@ async function createCharacter(page: Page) {
 }
 
 /** Registers Anna, who founds a household and becomes its admin. */
-export async function foundHousehold(page: Page) {
+export async function foundHousehold(page: Page): Promise<Account> {
   await page.goto('/register')
-  await register(page, 'Anna')
+  const account = await register(page, 'Anna')
   await page.getByLabel('Name der WG').fill('Villa Test')
   await button(page, 'WG gründen').click()
   await createCharacter(page)
+  return account
 }
 
 /** Lets Ben join with an invite link of Anna, on his own device. */

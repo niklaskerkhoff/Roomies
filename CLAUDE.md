@@ -34,6 +34,7 @@ Keep this list up to date (`make help` prints all targets). They need Go, Node w
 - `make gen`: regenerate code after editing `api/openapi.yaml`, `backend/queries/` or migrations (`make check-gen` verifies)
 - `make migrate-new name=…`: new goose migration
 - `make sprites`: regenerate placeholder sprites and icons
+- `make screenshots`: regenerate the screenshots of the web manifest (needs `make dev` and `make seed`)
 - `make vapid`: new Web Push keys
 - `make build`: production image for this machine, built with the `roomies` buildx builder
 - `make e2e`: builds the image and runs the Playwright smoke tests against it
