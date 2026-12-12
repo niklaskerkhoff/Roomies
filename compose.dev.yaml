@@ -70,6 +70,7 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ./backend:/src
+      - ./api:/api:ro
       - go-mod:/go/pkg/mod
       - go-build:/root/.cache/go-build
       - /var/run/docker.sock:/var/run/docker.sock

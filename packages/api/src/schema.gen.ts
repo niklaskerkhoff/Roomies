@@ -21,6 +21,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current user and their active households */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/api/v1/households": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a household, the creator becomes its admin */
+        post: operations["createHousehold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        /** Household overview including members */
+        get: operations["getHousehold"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename the household or change its timezone (admin) */
+        patch: operations["updateHousehold"];
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an invite link (admin) */
+        post: operations["createInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invite token */
+                token: components["parameters"]["token"];
+            };
+            cookie?: never;
+        };
+        /** Preview a valid invite, used by the join page before login */
+        get: operations["getInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invite token */
+                token: components["parameters"]["token"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/members/{mid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Membership id */
+                mid: components["parameters"]["mid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the role or set the move-out date (admin) */
+        patch: operations["updateMember"];
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/members/{mid}/character": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Membership id */
+                mid: components["parameters"]["mid"];
+            };
+            cookie?: never;
+        };
+        get: operations["getCharacter"];
+        /** Save one's own character */
+        put: operations["putCharacter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -35,6 +241,124 @@ export interface components {
         Health: {
             status: string;
         };
+        /** @enum {string} */
+        Transport: "cookie" | "bearer";
+        RegisterRequest: {
+            email: string;
+            password: string;
+            displayName: string;
+            transport?: components["schemas"]["Transport"];
+        };
+        LoginRequest: {
+            email: string;
+            password: string;
+            transport?: components["schemas"]["Transport"];
+        };
+        User: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            displayName: string;
+        };
+        Session: {
+            user: components["schemas"]["User"];
+            token: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        Me: {
+            user: components["schemas"]["User"];
+            households: components["schemas"]["MyHousehold"][];
+        };
+        MePatch: {
+            displayName: string;
+        };
+        MyHousehold: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            membershipId: string;
+            role: components["schemas"]["Role"];
+            hasCharacter: boolean;
+        };
+        /** @enum {string} */
+        Role: "admin" | "member";
+        HouseholdCreate: {
+            name: string;
+            /**
+             * @description IANA timezone
+             * @default Europe/Berlin
+             */
+            timezone: string;
+        };
+        HouseholdPatch: {
+            name?: string;
+            timezone?: string;
+        };
+        Household: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            timezone: string;
+            /**
+             * Format: date
+             * @description Current day in the household timezone
+             */
+            today: string;
+            /** @description All members including former ones (`active` is false), in order of joining */
+            members: components["schemas"]["Member"][];
+        };
+        Member: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            displayName: string;
+            role: components["schemas"]["Role"];
+            /** Format: date */
+            joinedAt: string;
+            /**
+             * Format: date
+             * @description First day the person no longer lives here
+             */
+            leftAt: string | null;
+            active: boolean;
+            character: components["schemas"]["CharacterConfig"] | null;
+        };
+        MemberPatch: {
+            role?: components["schemas"]["Role"];
+            /** Format: date */
+            leftAt?: string | null;
+        };
+        InviteCreate: {
+            /** @default 7 */
+            expiresInDays: number;
+            /** @default 10 */
+            maxUses: number;
+        };
+        Invite: {
+            /** @description Only returned once */
+            token: string;
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            maxUses: number;
+        };
+        InvitePreview: {
+            householdName: string;
+        };
+        /** @description Layered sprite configuration. Numbers are indices into the palettes of packages/scene. */
+        CharacterConfig: {
+            skin: number;
+            hair: {
+                style: number;
+                color: string;
+            };
+            top: number;
+            bottom: number;
+            accessory: number | null;
+        };
     };
     responses: {
         /** @description Error */
@@ -46,8 +370,28 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description Authenticated. With transport `cookie` the session is set as an HttpOnly cookie and
+         *     `token` is null; with `bearer` the token is returned in the body.
+         */
+        SessionStarted: {
+            headers: {
+                "Set-Cookie"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Session"];
+            };
+        };
     };
-    parameters: never;
+    parameters: {
+        /** @description Household id */
+        hid: string;
+        /** @description Membership id */
+        mid: string;
+        /** @description Invite token */
+        token: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -70,6 +414,345 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            201: components["responses"]["SessionStarted"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SessionStarted"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session ended */
+            204: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createHousehold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Household"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getHousehold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Household"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateHousehold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Household"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invite token */
+                token: components["parameters"]["token"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invite token */
+                token: components["parameters"]["token"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Joined */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Household"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Membership id */
+                mid: components["parameters"]["mid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getCharacter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Membership id */
+                mid: components["parameters"]["mid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    putCharacter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Membership id */
+                mid: components["parameters"]["mid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CharacterConfig"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterConfig"];
                 };
             };
             default: components["responses"]["Problem"];

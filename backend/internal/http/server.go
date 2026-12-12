@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
 	"roomies/internal/store"
@@ -19,9 +20,10 @@ const maxBodyBytes = 1 << 20
 
 // Server implements api.StrictServerInterface.
 type Server struct {
-	cfg   config.Config
-	store *store.Store
-	now   func() time.Time
+	cfg    config.Config
+	store  *store.Store
+	tokens auth.Tokens
+	now    func() time.Time
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
@@ -35,7 +37,7 @@ type Deps struct {
 
 // New creates the API server.
 func New(d Deps) *Server {
-	s := &Server{cfg: d.Config, store: d.Store, now: d.Now}
+	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), now: d.Now}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -52,7 +54,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: handleRequestError})
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, errNotFound) })
 	mux.Handle("/", web.Handler(s.cfg.AssetDir))
-	return recoverPanics(logRequests(securityHeaders(limitBody(mux))))
+	return recoverPanics(logRequests(mux, securityHeaders(limitBody(s.csrf(s.authenticate(mux))))))
 }
 
 // GetHealth implements GET /healthz.
@@ -100,7 +102,7 @@ func (r *statusRecorder) WriteHeader(code int) {
 // Unwrap lets http.ResponseController (and the WebSocket upgrade) reach the connection.
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-func logRequests(next http.Handler) http.Handler {
+func logRequests(mux *http.ServeMux, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)
@@ -109,8 +111,9 @@ func logRequests(next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		// r.Pattern instead of the path: invite tokens must not end up in logs.
-		slog.InfoContext(r.Context(), "request", "route", r.Pattern, "method", r.Method,
+		// The route pattern instead of the path: invite tokens must not end up in logs.
+		_, route := mux.Handler(r)
+		slog.InfoContext(r.Context(), "request", "route", route, "method", r.Method,
 			"status", rec.status, "ms", time.Since(start).Milliseconds())
 	})
 }

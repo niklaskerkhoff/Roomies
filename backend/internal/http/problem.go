@@ -25,7 +25,9 @@ func invalid(detail string) *problem {
 }
 
 var (
-	errNotFound = newProblem(http.StatusNotFound, "not_found")
+	errUnauthenticated = newProblem(http.StatusUnauthorized, "unauthenticated")
+	errForbidden       = newProblem(http.StatusForbidden, "forbidden")
+	errNotFound        = newProblem(http.StatusNotFound, "not_found")
 )
 
 func writeProblem(w http.ResponseWriter, p *problem) {

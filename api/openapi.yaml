@@ -22,13 +22,161 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
         default: { $ref: '#/components/responses/Problem' }
+
+  # --- auth ---------------------------------------------------------------------
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RegisterRequest' } } } }
+      responses:
+        '201': { $ref: '#/components/responses/SessionStarted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/SessionStarted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      responses:
+        '204':
+          description: Session ended
+          headers:
+            Set-Cookie: { schema: { type: string } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Current user and their active households
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: updateMe
+      tags: [auth]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MePatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  # --- households ---------------------------------------------------------------
+  /api/v1/households:
+    post:
+      operationId: createHousehold
+      tags: [households]
+      summary: Create a household, the creator becomes its admin
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HouseholdCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Household' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: getHousehold
+      tags: [households]
+      summary: Household overview including members
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Household' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: updateHousehold
+      tags: [households]
+      summary: Rename the household or change its timezone (admin)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HouseholdPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Household' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/invites:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    post:
+      operationId: createInvite
+      tags: [households]
+      summary: Create an invite link (admin)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InviteCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Invite' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/invites/{token}:
+    parameters: [{ $ref: '#/components/parameters/token' }]
+    get:
+      operationId: getInvite
+      tags: [households]
+      summary: Preview a valid invite, used by the join page before login
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/InvitePreview' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/invites/{token}/accept:
+    parameters: [{ $ref: '#/components/parameters/token' }]
+    post:
+      operationId: acceptInvite
+      tags: [households]
+      responses:
+        '201': { description: Joined, content: { application/json: { schema: { $ref: '#/components/schemas/Household' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/members/{mid}:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/mid' }]
+    patch:
+      operationId: updateMember
+      tags: [households]
+      summary: Change the role or set the move-out date (admin)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MemberPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/members/{mid}/character:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/mid' }]
+    get:
+      operationId: getCharacter
+      tags: [households]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CharacterConfig' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: putCharacter
+      tags: [households]
+      summary: Save one's own character
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CharacterConfig' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CharacterConfig' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  # <paths>
+security:
+  - cookie: []
+  - bearer: []
 components:
+  securitySchemes:
+    cookie: { type: apiKey, in: cookie, name: roomies_session }
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    hid: { name: hid, in: path, required: true, description: Household id, schema: { type: string, format: uuid } }
+    mid: { name: mid, in: path, required: true, description: Membership id, schema: { type: string, format: uuid } }
+    token: { name: token, in: path, required: true, description: Invite token, schema: { type: string } }
+    # <parameters>
   responses:
     Problem:
       description: Error
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    SessionStarted:
+      description: |
+        Authenticated. With transport `cookie` the session is set as an HttpOnly cookie and
+        `token` is null; with `bearer` the token is returned in the body.
+      headers:
+        Set-Cookie: { schema: { type: string } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Session' }
   schemas:
     Problem:
       type: object
@@ -44,3 +192,133 @@ components:
       required: [status]
       properties:
         status: { type: string }
+
+    # --- auth ---
+    Transport: { type: string, enum: [cookie, bearer] }
+    RegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      properties:
+        email: { type: string, maxLength: 254 }
+        password: { type: string, minLength: 10, maxLength: 200 }
+        displayName: { type: string, minLength: 1, maxLength: 40 }
+        transport: { $ref: '#/components/schemas/Transport' }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+        transport: { $ref: '#/components/schemas/Transport' }
+    User:
+      type: object
+      required: [id, email, displayName]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+    Session:
+      type: object
+      required: [user, token, expiresAt]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        token: { type: [string, 'null'] }
+        expiresAt: { type: string, format: date-time }
+    Me:
+      type: object
+      required: [user, households]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        households: { type: array, items: { $ref: '#/components/schemas/MyHousehold' } }
+    MePatch:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 40 }
+    MyHousehold:
+      type: object
+      required: [id, name, membershipId, role, hasCharacter]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        membershipId: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/Role' }
+        hasCharacter: { type: boolean }
+
+    # --- households ---
+    Role: { type: string, enum: [admin, member] }
+    HouseholdCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        timezone: { type: string, description: IANA timezone, default: Europe/Berlin }
+    HouseholdPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        timezone: { type: string }
+    Household:
+      type: object
+      required: [id, name, timezone, today, members]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        timezone: { type: string }
+        today: { type: string, format: date, description: Current day in the household timezone }
+        members:
+          type: array
+          description: All members including former ones (`active` is false), in order of joining
+          items: { $ref: '#/components/schemas/Member' }
+    Member:
+      type: object
+      required: [id, userId, displayName, role, joinedAt, leftAt, active, character]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        joinedAt: { type: string, format: date }
+        leftAt: { type: [string, 'null'], format: date, description: First day the person no longer lives here }
+        active: { type: boolean }
+        character:
+          oneOf: [{ $ref: '#/components/schemas/CharacterConfig' }, { type: 'null' }]
+    MemberPatch:
+      type: object
+      properties:
+        role: { $ref: '#/components/schemas/Role' }
+        leftAt: { type: [string, 'null'], format: date }
+    InviteCreate:
+      type: object
+      properties:
+        expiresInDays: { type: integer, minimum: 1, maximum: 30, default: 7 }
+        maxUses: { type: integer, minimum: 1, maximum: 50, default: 10 }
+    Invite:
+      type: object
+      required: [token, url, expiresAt, maxUses]
+      properties:
+        token: { type: string, description: Only returned once }
+        url: { type: string }
+        expiresAt: { type: string, format: date-time }
+        maxUses: { type: integer }
+    InvitePreview:
+      type: object
+      required: [householdName]
+      properties:
+        householdName: { type: string }
+    CharacterConfig:
+      type: object
+      description: Layered sprite configuration. Numbers are indices into the palettes of packages/scene.
+      required: [skin, hair, top, bottom, accessory]
+      properties:
+        skin: { type: integer, minimum: 0, maximum: 99 }
+        hair:
+          type: object
+          required: [style, color]
+          properties:
+            style: { type: integer, minimum: 0, maximum: 99 }
+            color: { type: string, pattern: '^#[0-9a-f]{6}$' }
+        top: { type: integer, minimum: 0, maximum: 99 }
+        bottom: { type: integer, minimum: 0, maximum: 99 }
+        accessory: { type: [integer, 'null'], minimum: 0, maximum: 99 }
+    # <schemas>

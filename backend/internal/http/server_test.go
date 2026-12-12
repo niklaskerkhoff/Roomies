@@ -25,7 +25,8 @@ func TestHealth(t *testing.T) {
 		t.Errorf("healthz = %d %s", rec.Code, rec.Body)
 	}
 	rec := get("/api/v1/nope")
-	if rec.Code != http.StatusNotFound || rec.Header().Get("Content-Type") != "application/problem+json" {
+	// Unknown API routes are denied like any other route without a session.
+	if rec.Code != http.StatusUnauthorized || rec.Header().Get("Content-Type") != "application/problem+json" {
 		t.Errorf("unknown route = %d %v", rec.Code, rec.Header())
 	}
 	s.Close()
