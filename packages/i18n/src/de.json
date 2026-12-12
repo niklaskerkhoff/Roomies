@@ -1,0 +1,358 @@
+{
+  "app": {
+    "name": "Roomies",
+    "tagline": "Eure WG in Pixeln"
+  },
+  "common": {
+    "back": "Zurück",
+    "cancel": "Abbrechen",
+    "loading": "Lädt …",
+    "retry": "Nochmal versuchen",
+    "save": "Speichern",
+    "you": "du",
+    "delete": "Löschen",
+    "edit": "Bearbeiten"
+  },
+  "nav": {
+    "label": "Hauptmenü",
+    "home": "Aufgaben",
+    "flat": "WG",
+    "more": "Mehr",
+    "shopping": "Einkauf",
+    "shop": "Shop"
+  },
+  "roles": {
+    "admin": "Admin",
+    "member": "Mitglied"
+  },
+  "auth": {
+    "email": "E-Mail",
+    "login": "Anmelden",
+    "logout": "Abmelden",
+    "name": "Dein Name",
+    "password": "Passwort",
+    "passwordHint": "Mindestens 10 Zeichen",
+    "register": "Registrieren",
+    "toLogin": "Schon ein Konto? Anmelden",
+    "toRegister": "Noch kein Konto? Registrieren"
+  },
+  "join": {
+    "title": "Einladung in „{{name}}“",
+    "as": "Du bist angemeldet als {{name}}.",
+    "accept": "Beitreten"
+  },
+  "welcome": {
+    "title": "Willkommen!",
+    "create": "Neue WG gründen",
+    "name": "Name der WG",
+    "namePlaceholder": "z. B. Villa Kunterbunt",
+    "submit": "WG gründen",
+    "join": "Oder einer WG beitreten",
+    "joinHint": "Lass dir von deiner WG einen Einladungslink schicken und öffne ihn hier im Browser."
+  },
+  "character": {
+    "title": "Figur bearbeiten",
+    "createTitle": "Erstelle deine Figur",
+    "random": "Zufall",
+    "skin": "Hautton",
+    "hair": "Frisur",
+    "hairColor": "Haarfarbe",
+    "top": "Oberteil",
+    "bottom": "Unterteil",
+    "accessory": "Extra",
+    "none": "Kein Extra"
+  },
+  "home": {
+    "hello": "Hallo {{name}}!",
+    "away": "Gute Reise, du bist gerade abgemeldet.",
+    "overdue_one": "Eine Aufgabe wartet auf dich!",
+    "overdue_other": "{{count}} Aufgaben warten auf dich!",
+    "todo_one": "Heute steht eine Aufgabe an.",
+    "todo_other": "Heute stehen {{count}} Aufgaben an.",
+    "relaxed": "Alles erledigt, entspann dich.",
+    "mine": "Du bist dran",
+    "nothing": "Gerade nichts zu tun.",
+    "open": "Für alle offen",
+    "others": "Andere Aufgaben"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "profile": "Profil",
+    "household": "WG",
+    "members": "Mitbewohner:innen",
+    "role": "Rolle",
+    "switchHousehold": "WG wechseln",
+    "invite": "Einladen",
+    "inviteHint": "Der Link ist 7 Tage gültig und für bis zu 10 Personen.",
+    "inviteLink": "Einladungslink",
+    "createInvite": "Link erstellen",
+    "share": "Link teilen",
+    "copied": "Kopiert!",
+    "moveOut": "Auszug eintragen",
+    "moveOutDate": "Auszugsdatum",
+    "moveOutHint": "Ab diesem Tag gehört die Person nicht mehr zur WG.",
+    "undoMoveOut": "Auszug zurücknehmen",
+    "leavesOn": "zieht aus am {{date}}",
+    "leftOn": "ausgezogen am {{date}}"
+  },
+  "errors": {
+    "unknown": "Da ist etwas schiefgelaufen.",
+    "network": "Keine Verbindung zum Server.",
+    "unavailable": "Der Server ist gerade nicht erreichbar.",
+    "internal": "Da ist auf dem Server etwas schiefgelaufen.",
+    "unauthenticated": "Bitte melde dich neu an.",
+    "forbidden": "Das darfst du hier nicht.",
+    "not_found": "Das gibt es nicht (mehr).",
+    "invalid_request": "Bitte prüfe deine Eingaben.",
+    "invalid_email": "Diese E-Mail-Adresse ist ungültig.",
+    "invalid_password": "Das Passwort braucht mindestens 10 Zeichen.",
+    "invalid_credentials": "E-Mail oder Passwort ist falsch.",
+    "email_taken": "Für diese E-Mail gibt es schon ein Konto.",
+    "invite_invalid": "Dieser Einladungslink ist ungültig oder abgelaufen.",
+    "already_member": "Du wohnst schon in dieser WG.",
+    "last_admin": "Die WG braucht mindestens eine Admin-Person.",
+    "membership_closed": "Die Person ist inzwischen wieder eingezogen.",
+    "already_completed": "Das hat schon jemand erledigt.",
+    "already_undone": "Das wurde schon rückgängig gemacht.",
+    "task_inactive": "Diese Aufgabe ist pausiert.",
+    "undo_expired": "Rückgängig machen geht nur innerhalb von 24 Stunden.",
+    "insufficient_points": "Dafür reichen deine Punkte nicht.",
+    "shop_item_inactive": "Das ist gerade nicht im Angebot.",
+    "voucher_status": "Das geht mit diesem Gutschein nicht (mehr)."
+  },
+  "due": {
+    "overdue_one": "seit gestern überfällig",
+    "overdue_other": "seit {{count}} Tagen überfällig",
+    "today": "heute fällig",
+    "tomorrow": "morgen fällig",
+    "inDays_one": "in einem Tag",
+    "inDays_other": "in {{count}} Tagen",
+    "oneOff": "einmalig",
+    "paused": "pausiert"
+  },
+  "tasks": {
+    "title": "Aufgaben",
+    "new": "Neue Aufgabe",
+    "edit": "Aufgabe bearbeiten",
+    "done": "Erledigt",
+    "takeOver": "Mach ich",
+    "completed": "„{{title}}“ erledigt!",
+    "undo": "Rückgängig",
+    "undoFailed": "Das ließ sich nicht rückgängig machen.",
+    "nobody": "niemand da",
+    "due": "Fällig",
+    "next": "Als Nächstes dran",
+    "interval": "Rhythmus",
+    "everyDays_one": "jeden Tag",
+    "everyDays_other": "alle {{count}} Tage",
+    "last": "Zuletzt",
+    "never": "noch nie",
+    "room": "Raum",
+    "points": "Punkte",
+    "doer": "Wer hat es gemacht?",
+    "paused": "Pausierte Aufgaben"
+  },
+  "editor": {
+    "title": "Titel",
+    "titlePlaceholder": "z. B. Bad putzen",
+    "description": "Beschreibung",
+    "noRoom": "Kein Raum",
+    "kind": "Art",
+    "recurring": "Regelmäßig",
+    "oneOff": "Einmalig",
+    "interval": "Alle … Tage",
+    "effort": "Aufwand",
+    "effortHint": "Bestimmt, wie stark die Aufgabe den Raum verschmutzt.",
+    "efforts": {
+      "0_5": "Klein",
+      "1": "Normal",
+      "2": "Groß",
+      "3": "Sehr groß"
+    },
+    "points": "Punkte",
+    "pointsHint": "Extra-Belohnung für den Shop, 0 für keine.",
+    "deadline": "Punkte nur innerhalb von … Stunden",
+    "deadlineHintRecurring": "Gerechnet ab Beginn des Fälligkeitstags.",
+    "deadlineHintOneOff": "Gerechnet ab dem Anlegen der Aufgabe.",
+    "noDeadline": "Ohne Frist",
+    "participants": "Wer macht mit?",
+    "participantsHint": "Ohne Auswahl sind alle dabei.",
+    "active": "Aktiv",
+    "deleteConfirm": "Wirklich löschen? Der Verlauf bleibt erhalten."
+  },
+  "flat": {
+    "score": "Die WG ist zu {{percent}} % sauber",
+    "scoreLabel": "Sauberkeit der WG",
+    "clean": "{{percent}} % sauber",
+    "rooms": "Räume",
+    "noRooms": "Noch keine Räume. Admins können sie in den Einstellungen anlegen.",
+    "noTasks": "Hier gibt es noch keine Aufgaben."
+  },
+  "dirt": {
+    "0": "Blitzblank",
+    "1": "In Ordnung",
+    "2": "Staubig",
+    "3": "Verwahrlost"
+  },
+  "templates": {
+    "kitchen": "Küche",
+    "bathroom": "Bad",
+    "living": "Wohnzimmer",
+    "hallway": "Flur",
+    "bedroom": "Schlafzimmer",
+    "balcony": "Balkon",
+    "generic": "Raum"
+  },
+  "rooms": {
+    "add": "Raum hinzufügen",
+    "empty": "Noch keine Räume.",
+    "name": "Name",
+    "template": "Vorlage",
+    "moveUp": "{{name}} nach oben",
+    "deleteConfirm": "Wirklich löschen? Die Aufgaben bleiben ohne Raum erhalten."
+  },
+  "absences": {
+    "title": "Abwesenheiten",
+    "intro": "Wer weg ist, wird nicht eingeteilt. Kurze Abwesenheiten zählen trotzdem mit, weil man vorher noch putzen kann.",
+    "add": "Abwesenheit eintragen",
+    "who": "Wer?",
+    "start": "Erster Tag weg",
+    "end": "Zurück am",
+    "endHint": "Ab diesem Tag bist du wieder da.",
+    "openEnded": "Rückkehr noch offen",
+    "note": "Notiz",
+    "notePlaceholder": "z. B. Urlaub",
+    "range": "{{start}} bis {{end}}",
+    "since": "ab {{start}}, Ende offen",
+    "current": "Aktuell und geplant",
+    "past": "Vergangen",
+    "none": "Niemand ist abgemeldet."
+  },
+  "stats": {
+    "title": "Statistik",
+    "completions": "Erledigte Aufgaben",
+    "balance": "Vorsprung und Rückstand",
+    "balanceHint": "Rechts: hat mehr gemacht als nötig. Links: ist im Rückstand.",
+    "ahead": "Vorsprung",
+    "behind": "Rückstand",
+    "even": "ausgeglichen",
+    "history": "Verlauf",
+    "empty": "Noch nichts erledigt.",
+    "more": "Mehr anzeigen",
+    "insteadOf": "statt {{name}}"
+  },
+  "shopping": {
+    "title": "Einkaufsliste",
+    "add": "Hinzufügen",
+    "input": "Was fehlt?",
+    "placeholder": "z. B. 2 l Milch",
+    "suggestions": "Schnell hinzufügen",
+    "empty": "Die Liste ist leer.",
+    "checked": "Im Wagen",
+    "checkedHint": "Verschwindet nach 24 Stunden."
+  },
+  "scene": {
+    "flat": "Pixelbild der WG mit allen Räumen",
+    "returns": "ab {{date}}",
+    "returnsOpen": "unbestimmt"
+  },
+  "points": {
+    "offer_one": "Ein Punkt",
+    "offer_other": "{{count}} Punkte",
+    "until": "bis {{time}}",
+    "reason": {
+      "task": "{{title}}",
+      "undone": "Rückgängig: {{title}}",
+      "purchase": "Gekauft: {{title}}",
+      "refund": "Zurückgegeben: {{title}}",
+      "fulfilled": "Gefallen: {{title}}",
+      "adjustment": "Korrektur"
+    }
+  },
+  "shop": {
+    "title": "Shop & Punkte",
+    "balance": "Dein Punktestand",
+    "favors": "Offene Gefallen",
+    "favorOf": "{{name}} hat einen Gutschein eingelöst",
+    "fulfill": "Erledigt",
+    "mine": "Meine Gutscheine",
+    "redeem": "Einlösen",
+    "return": "Zurückgeben",
+    "waiting": "Eingelöst – wartet auf jemanden, der es macht.",
+    "fulfilledBy": "Erfüllt von {{name}}",
+    "offers": "Angebote",
+    "empty": "Noch nichts im Angebot.",
+    "add": "Angebot hinzufügen",
+    "buy": "{{title}} für {{count}} Punkte kaufen",
+    "bought": "„{{title}}“ gekauft!",
+    "inactive": "Gerade nicht zu haben",
+    "itemTitle": "Was gibt es?",
+    "itemPlaceholder": "z. B. Jemand kocht für mich",
+    "itemDescription": "Beschreibung",
+    "cost": "Preis in Punkten",
+    "payFulfiller": "Wer den Gefallen tut, bekommt die Punkte",
+    "active": "Im Angebot",
+    "deleteConfirm": "Wirklich löschen? Gekaufte Gutscheine bleiben gültig.",
+    "ledger": "Verlauf"
+  },
+  "push": {
+    "task_due": {
+      "title": "Du bist dran: {{task}}",
+      "body": "Heute fällig."
+    },
+    "task_overdue": {
+      "title": "Überfällig: {{task}}",
+      "body_one": "Seit gestern.",
+      "body_other": "Seit {{count}} Tagen."
+    },
+    "task_taken_over": {
+      "title": "{{member}} war für dich fleißig",
+      "body": "„{{task}}“ ist erledigt."
+    },
+    "voucher_redeemed": {
+      "title": "{{member}} wünscht sich einen Gefallen",
+      "body": "„{{voucher}}“ – wer übernimmt das?"
+    },
+    "voucher_fulfilled": {
+      "title": "Dein Gutschein wurde erfüllt",
+      "body": "{{member}} hat „{{voucher}}“ erledigt."
+    },
+    "other": {
+      "title": "Roomies",
+      "body": "Es gibt etwas Neues in deiner WG."
+    }
+  },
+  "notifications": {
+    "title": "Benachrichtigungen",
+    "device": "Auf diesem Gerät benachrichtigen",
+    "types": "Wann? (gilt für alle deine Geräte)",
+    "type": {
+      "task_due": "Meine Aufgabe ist heute fällig",
+      "task_overdue": "Meine Aufgabe ist überfällig",
+      "task_taken_over": "Jemand hat meine Aufgabe erledigt",
+      "voucher_redeemed": "Jemand wünscht sich einen Gefallen",
+      "voucher_fulfilled": "Mein Gutschein wurde erfüllt"
+    },
+    "status": {
+      "unsupported": "Dieser Browser kann hier keine Benachrichtigungen empfangen. Auf dem iPhone geht es, sobald die App auf dem Home-Bildschirm liegt.",
+      "denied": "Benachrichtigungen sind blockiert. Du kannst sie in den Einstellungen deines Browsers wieder erlauben.",
+      "unavailable": "Auf diesem Server sind keine Benachrichtigungen eingerichtet."
+    }
+  },
+  "install": {
+    "title": "Roomies als App",
+    "text": "Leg Roomies auf deinen Home-Bildschirm, dann ist die WG nur einen Tipp entfernt.",
+    "ios": "Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Danach gehen auch Benachrichtigungen.",
+    "action": "Installieren",
+    "dismiss": "Nicht jetzt"
+  },
+  "offline": {
+    "banner": "Offline – Änderungen werden gesendet, sobald du wieder Netz hast.",
+    "start": "Du bist offline. Sobald du wieder Netz hast, geht es weiter."
+  },
+  "crash": {
+    "title": "Ups!",
+    "text": "Da ist etwas kaputtgegangen.",
+    "reload": "Neu laden"
+  }
+}

@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+# Development images. Sources are bind-mounted by compose.dev.yaml.
+
+FROM golang:1.27-alpine AS backend
+RUN go install github.com/air-verse/air@v1.67.5
+WORKDIR /src
+
+FROM golang:1.27-alpine AS go-tools
+# a C toolchain is needed for the race detector
+RUN apk add --no-cache build-base
+COPY --from=golangci/golangci-lint:v2.16.0-alpine /usr/bin/golangci-lint /usr/local/bin/golangci-lint
+WORKDIR /src
+
+FROM golang:1.27-alpine AS gen
+RUN apk add --no-cache nodejs npm \
+ && npm install -g openapi-typescript@7.13.0 typescript@5.9 \
+ && go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 \
+ && go install github.com/pressly/goose/v3/cmd/goose@v3.30.2
+COPY --from=sqlc/sqlc:1.31.1 /workspace/sqlc /usr/local/bin/sqlc
+WORKDIR /app
+CMD ["sh", "docker/gen.sh"]
+
+FROM node:26-alpine AS web
+RUN npm install -g pnpm@12.29.0
+ENV CI=true
+WORKDIR /app

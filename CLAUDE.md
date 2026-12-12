@@ -23,4 +23,14 @@ Pixel-art flat-share (WG) app: chores with fair rotation, shopping list, effort 
 - Never commit to or merge into `main`.
 
 ## Commands
-Keep this list up to date once they exist: `make dev`, `make test`, `make lint`, `make gen`.
+Keep this list up to date (`make help` prints all targets):
+- `make dev` (`ARGS=-d` to detach) / `make down`: dev stack with hot reload on http://localhost:5173
+- `make seed`: demo household in the running dev stack
+- `make test`: Go and Vitest tests (`make test-go`, `make test-web`)
+- `make e2e`: Playwright smoke tests against the production image
+- `make lint` / `make fmt`: go vet, golangci-lint, ESLint, tsc / gofmt
+- `make gen`: regenerate code after editing `api/openapi.yaml`, `backend/queries/` or migrations (`make check-gen` verifies)
+- `make migrate-new name=…`: new goose migration
+- `make sprites`: regenerate placeholder sprites and icons
+- `make vapid`: new Web Push keys
+- `make build`: production image
