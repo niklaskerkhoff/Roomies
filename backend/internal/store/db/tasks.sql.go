@@ -12,29 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const addTaskParticipant = `-- name: AddTaskParticipant :exec
-INSERT INTO task_participants (task_id, membership_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
-`
-
-type AddTaskParticipantParams struct {
-	TaskID       uuid.UUID
-	MembershipID uuid.UUID
-}
-
-func (q *Queries) AddTaskParticipant(ctx context.Context, arg AddTaskParticipantParams) error {
-	_, err := q.db.Exec(ctx, addTaskParticipant, arg.TaskID, arg.MembershipID)
-	return err
-}
-
-const clearTaskParticipants = `-- name: ClearTaskParticipants :exec
-DELETE FROM task_participants WHERE task_id = $1
-`
-
-func (q *Queries) ClearTaskParticipants(ctx context.Context, taskID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, clearTaskParticipants, taskID)
-	return err
-}
-
 const countCompletionsByMember = `-- name: CountCompletionsByMember :many
 SELECT c.membership_id, count(*) AS completions, sum(t.effort_weight)::numeric AS effort
 FROM completions c JOIN tasks t ON t.id = c.task_id
@@ -225,6 +202,27 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 	return i, err
 }
 
+const createTaskSettings = `-- name: CreateTaskSettings :exec
+INSERT INTO task_settings (task_id, valid_from, interval_days, participant_ids) VALUES ($1, $2, $3, $4)
+`
+
+type CreateTaskSettingsParams struct {
+	TaskID         uuid.UUID
+	ValidFrom      time.Time
+	IntervalDays   *int32
+	ParticipantIds []uuid.UUID
+}
+
+func (q *Queries) CreateTaskSettings(ctx context.Context, arg CreateTaskSettingsParams) error {
+	_, err := q.db.Exec(ctx, createTaskSettings,
+		arg.TaskID,
+		arg.ValidFrom,
+		arg.IntervalDays,
+		arg.ParticipantIds,
+	)
+	return err
+}
+
 const deleteAbsence = `-- name: DeleteAbsence :exec
 DELETE FROM absences WHERE id = $1
 `
@@ -270,6 +268,20 @@ func (q *Queries) DeleteTask(ctx context.Context, arg DeleteTaskParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteTaskSettingsFrom = `-- name: DeleteTaskSettingsFrom :exec
+DELETE FROM task_settings WHERE task_id = $1 AND valid_from >= $2::date
+`
+
+type DeleteTaskSettingsFromParams struct {
+	TaskID uuid.UUID
+	Day    time.Time
+}
+
+func (q *Queries) DeleteTaskSettingsFrom(ctx context.Context, arg DeleteTaskSettingsFromParams) error {
+	_, err := q.db.Exec(ctx, deleteTaskSettingsFrom, arg.TaskID, arg.Day)
+	return err
+}
+
 const getAbsence = `-- name: GetAbsence :one
 SELECT a.id, a.membership_id, a.start_date, a.end_date, a.note, a.created_at FROM absences a JOIN memberships m ON m.id = a.membership_id
 WHERE a.id = $1 AND m.household_id = $2
@@ -290,6 +302,22 @@ func (q *Queries) GetAbsence(ctx context.Context, arg GetAbsenceParams) (Absence
 		&i.EndDate,
 		&i.Note,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getLatestTaskSettings = `-- name: GetLatestTaskSettings :one
+SELECT task_id, valid_from, interval_days, participant_ids FROM task_settings WHERE task_id = $1 ORDER BY valid_from DESC LIMIT 1
+`
+
+func (q *Queries) GetLatestTaskSettings(ctx context.Context, taskID uuid.UUID) (TaskSetting, error) {
+	row := q.db.QueryRow(ctx, getLatestTaskSettings, taskID)
+	var i TaskSetting
+	err := row.Scan(
+		&i.TaskID,
+		&i.ValidFrom,
+		&i.IntervalDays,
+		&i.ParticipantIds,
 	)
 	return i, err
 }
@@ -432,22 +460,28 @@ func (q *Queries) ListRooms(ctx context.Context, householdID uuid.UUID) ([]Room,
 	return items, nil
 }
 
-const listTaskParticipants = `-- name: ListTaskParticipants :many
-SELECT p.task_id, p.membership_id FROM task_participants p JOIN tasks t ON t.id = p.task_id
+const listTaskSettings = `-- name: ListTaskSettings :many
+SELECT s.task_id, s.valid_from, s.interval_days, s.participant_ids FROM task_settings s JOIN tasks t ON t.id = s.task_id
 WHERE t.household_id = $1 AND t.deleted_at IS NULL
-ORDER BY p.task_id, p.membership_id
+ORDER BY s.task_id, s.valid_from
 `
 
-func (q *Queries) ListTaskParticipants(ctx context.Context, householdID uuid.UUID) ([]TaskParticipant, error) {
-	rows, err := q.db.Query(ctx, listTaskParticipants, householdID)
+// All versions of the settings of all tasks, oldest first.
+func (q *Queries) ListTaskSettings(ctx context.Context, householdID uuid.UUID) ([]TaskSetting, error) {
+	rows, err := q.db.Query(ctx, listTaskSettings, householdID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []TaskParticipant{}
+	items := []TaskSetting{}
 	for rows.Next() {
-		var i TaskParticipant
-		if err := rows.Scan(&i.TaskID, &i.MembershipID); err != nil {
+		var i TaskSetting
+		if err := rows.Scan(
+			&i.TaskID,
+			&i.ValidFrom,
+			&i.IntervalDays,
+			&i.ParticipantIds,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

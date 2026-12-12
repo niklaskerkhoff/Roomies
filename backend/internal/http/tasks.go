@@ -1,8 +1,10 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -106,7 +108,11 @@ func (s *Server) CreateTask(ctx context.Context, req api.CreateTaskRequestObject
 		}); err != nil {
 			return err
 		}
-		return setParticipants(ctx, q, t, or(b.ParticipantIds, nil))
+		participants, err := cleanParticipants(ctx, q, req.Hid, or(b.ParticipantIds, nil))
+		if err != nil {
+			return err
+		}
+		return tasks.SaveSettings(ctx, q, t.ID, a.today, t.IntervalDays, participants)
 	})
 	if err != nil {
 		return nil, err
@@ -153,10 +159,20 @@ func (s *Server) UpdateTask(ctx context.Context, req api.UpdateTaskRequestObject
 		}); err != nil {
 			return err
 		}
-		if b.ParticipantIds == nil {
+		old, err := q.GetLatestTaskSettings(ctx, t.ID)
+		if err != nil {
+			return err
+		}
+		participants := old.ParticipantIds
+		if b.ParticipantIds != nil {
+			if participants, err = cleanParticipants(ctx, q, req.Hid, *b.ParticipantIds); err != nil {
+				return err
+			}
+		}
+		if slices.Equal(participants, old.ParticipantIds) && or(t.IntervalDays, 0) == or(old.IntervalDays, 0) {
 			return nil
 		}
-		return setParticipants(ctx, q, t, *b.ParticipantIds)
+		return tasks.SaveSettings(ctx, q, t.ID, a.today, t.IntervalDays, participants)
 	})
 	if err != nil {
 		return nil, err
@@ -224,21 +240,18 @@ func (s *Server) cleanTask(ctx context.Context, t db.Task) (db.Task, error) {
 	return t, nil
 }
 
-func setParticipants(ctx context.Context, q *db.Queries, t db.Task, ids []uuid.UUID) error {
-	if err := q.ClearTaskParticipants(ctx, t.ID); err != nil {
-		return err
-	}
+// cleanParticipants checks that all ids belong to the household and returns them sorted.
+func cleanParticipants(ctx context.Context, q *db.Queries, householdID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
 	for _, id := range ids {
-		if _, err := q.GetMembership(ctx, db.GetMembershipParams{ID: id, HouseholdID: t.HouseholdID}); store.IsNotFound(err) {
-			return invalid("unknown participant")
+		if _, err := q.GetMembership(ctx, db.GetMembershipParams{ID: id, HouseholdID: householdID}); store.IsNotFound(err) {
+			return nil, invalid("unknown participant")
 		} else if err != nil {
-			return err
-		}
-		if err := q.AddTaskParticipant(ctx, db.AddTaskParticipantParams{TaskID: t.ID, MembershipID: id}); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	ids = slices.Clone(ids)
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	return slices.Compact(ids), nil
 }
 
 // CompleteTask implements POST /households/{hid}/tasks/{tid}/complete.

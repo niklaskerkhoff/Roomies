@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"testing"
 
@@ -170,6 +171,43 @@ func TestTaskValidation(t *testing.T) {
 	f.clients[0].fails("DELETE", f.path+"/tasks/"+uuid.NewString(), nil, 404, "not_found")
 	// A task of another household is not reachable through the own one.
 	other.fails("GET", "/households/"+me.Households[0].Id.String()+"/tasks/"+task.Id.String(), nil, 404, "not_found")
+}
+
+// Changing a task must not change what happened before (handover 002, section 3).
+func TestSettingChangesKeepBalances(t *testing.T) {
+	f := newFlat(t, "Anna", "Ben", "Cem")
+	task := f.createTask("Bad putzen", nil)
+	path := f.path + "/tasks/" + task.Id.String()
+	balances := func() map[uuid.UUID]float64 {
+		f.clients[0].do("GET", path, nil, 200, &task)
+		res := map[uuid.UUID]float64{}
+		for _, b := range task.Balances {
+			res[b.MemberId] = b.Balance
+		}
+		return res
+	}
+	f.clients[0].do("POST", f.path+"/absences", obj{"startDate": "2026-03-02", "endDate": "2026-03-20", "memberId": f.members[2]}, 201, nil)
+	f.advanceDays(14)
+	f.complete(f.clients[0], task.Id)
+	f.advanceDays(1)
+	before := balances()
+
+	// The grace period of Cem's absence must not grow to 30 days, nor may Cem's share vanish.
+	// The second change on the same day replaces the first one.
+	f.clients[0].do("PATCH", path, obj{"intervalDays": 30, "participantIds": []any{f.members[2]}}, 200, nil)
+	f.clients[0].do("PATCH", path, obj{"participantIds": []any{f.members[0], f.members[1]}}, 200, nil)
+	if after := balances(); !maps.Equal(before, after) {
+		t.Errorf("balances changed from %v to %v", before, after)
+	}
+	if task.IntervalDays.MustGet() != 30 || len(task.ParticipantIds) != 2 {
+		t.Errorf("task = %+v", task)
+	}
+
+	f.advanceDays(7)
+	f.complete(f.clients[1], task.Id)
+	if after := balances(); after[f.members[2]] != before[f.members[2]] || after[f.members[1]] <= before[f.members[1]] {
+		t.Errorf("after the next completion: %v, before: %v", after, before)
+	}
 }
 
 func TestParticipants(t *testing.T) {

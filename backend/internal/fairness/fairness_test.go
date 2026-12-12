@@ -26,7 +26,13 @@ func flat(ids ...string) []Member {
 
 func done(doer string, day Day) Completion { return Completion{DoerID: doer, Day: day} }
 
-func weekly(completions ...Completion) Task { return Task{IntervalDays: 7, Completions: completions} }
+func every(interval int, participants ...string) []Settings {
+	return []Settings{{IntervalDays: interval, Participants: participants}}
+}
+
+func weekly(completions ...Completion) Task {
+	return Task{Settings: every(7), Completions: completions}
+}
 
 func sum(balances map[string]float64) float64 {
 	total := 0.0
@@ -122,7 +128,7 @@ func Test04WeeklyTaskLongAbsence(t *testing.T) {
 func Test05MonthlyTaskSameAbsence(t *testing.T) {
 	members := flat("A", "B")
 	members[0].Absences = away(1, 22)
-	task := Task{IntervalDays: 28, Completions: []Completion{done("B", 0), done("B", 21)}}
+	task := Task{Settings: every(28), Completions: []Completion{done("B", 0), done("B", 21)}}
 	before := compute(t, members, task, 20).Balances
 	after := compute(t, members, task, 21).Balances
 	wantBalances(t, map[string]float64{"A": after["A"] - before["A"], "B": after["B"] - before["B"]},
@@ -174,7 +180,7 @@ func Test08EveryoneEffectivelyAbsent(t *testing.T) {
 	}
 	members[2].LeftAt = until(25)
 	// The window [20, 29) lies completely after the grace period [0, 7).
-	task := Task{IntervalDays: 7, CreatedDay: 20, Completions: []Completion{done("A", 29)}}
+	task := Task{Settings: every(7), CreatedDay: 20, Completions: []Completion{done("A", 29)}}
 	wantBalances(t, compute(t, members, task, 29).Balances, map[string]float64{"A": 0.5, "B": -0.5, "C": 0})
 }
 
@@ -224,8 +230,7 @@ func Test11AssigneeAbsent(t *testing.T) {
 
 func Test12ParticipantsSubset(t *testing.T) {
 	members := flat("A", "B", "C", "D")
-	task := weekly()
-	task.Participants = []string{"A", "B"}
+	task := Task{Settings: every(7, "A", "B")}
 	for day := Day(7); day <= 70; day += 7 {
 		r := compute(t, members, task, day)
 		if r.NextID != "A" && r.NextID != "B" {
@@ -244,6 +249,82 @@ func Test13Undo(t *testing.T) {
 	got := compute(t, members, weekly(done("A", 7), undone, done("B", 21), last), 22)
 	if !maps.Equal(got.Balances, want.Balances) || got.NextID != want.NextID {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// The following tests belong to section 3 of handover 002: settings only apply from the day
+// of the change on.
+
+// changed returns the task with a further version of its settings.
+func changed(task Task, from Day, interval int, participants ...string) Task {
+	task.Settings = append(slices.Clone(task.Settings), Settings{ValidFrom: from, IntervalDays: interval, Participants: participants})
+	return task
+}
+
+func TestRemovedParticipantKeepsTheirPast(t *testing.T) {
+	members := flat("A", "B", "C")
+	task := weekly(done("A", 7), done("B", 14))
+	before := compute(t, members, task, 20)
+	after := compute(t, members, changed(task, 16, 7, "A", "B"), 20) // C stops taking part on day 16
+	if !maps.Equal(after.Balances, before.Balances) {
+		t.Errorf("balances changed from %v to %v", before.Balances, after.Balances)
+	}
+	wantNext(t, before, "C")
+	wantNext(t, after, "A")
+
+	// Window [14, 21): C counts for 2 of the 7 days, A and B for all.
+	task.Completions = append(task.Completions, done("A", 21))
+	r := compute(t, members, changed(task, 16, 7, "A", "B"), 21)
+	wantBalances(t, r.Balances, map[string]float64{
+		"A": before.Balances["A"] + 1 - 7.0/16, "B": before.Balances["B"] - 7.0/16, "C": before.Balances["C"] - 2.0/16,
+	})
+	// From then on C's balance is frozen, also if they take part again later.
+	task.Completions = append(task.Completions, done("B", 28))
+	again := changed(changed(task, 16, 7, "A", "B"), 29, 7)
+	wantBalances(t, compute(t, members, again, 30).Balances, map[string]float64{"C": r.Balances["C"]})
+	wantNext(t, compute(t, members, again, 30), "C")
+}
+
+func TestChangedIntervalKeepsPastGracePeriods(t *testing.T) {
+	members := flat("A", "B")
+	members[0].Absences = away(1, 22)
+	task := weekly(done("B", 0), done("B", 21))
+	before := compute(t, members, task, 25).Balances
+	after := compute(t, members, changed(task, 25, 28), 25).Balances
+	if !maps.Equal(after, before) {
+		t.Errorf("balances changed from %v to %v", before, after)
+	}
+
+	// Later absences use the interval of their own days: [30, 50) is shorter than 28 days. In
+	// the window [21, 50) A only misses day 21, which still has the old interval.
+	members[0].Absences = append(members[0].Absences, Range{Start: 30, End: until(50)})
+	task.Completions = append(task.Completions, done("B", 50))
+	wantBalances(t, compute(t, members, changed(task, 25, 28), 50).Balances,
+		map[string]float64{"A": before["A"] - 28.0/57, "B": before["B"] + 28.0/57})
+}
+
+func TestSettingsOn(t *testing.T) {
+	task := changed(changed(Task{Settings: []Settings{{ValidFrom: 5, IntervalDays: 1}}}, 10, 2), 20, 3)
+	for day, want := range map[Day]int{0: 1, 5: 1, 9: 1, 10: 2, 19: 2, 20: 3, 99: 3} {
+		if got := task.SettingsOn(day).IntervalDays; got != want {
+			t.Errorf("day %d: version %d, want %d", day, got, want)
+		}
+	}
+}
+
+// Whatever is changed on a day, all balances of earlier days stay as they are.
+func TestSettingChangesNeverAlterThePast(t *testing.T) {
+	for seed := range uint64(1000) {
+		rng := rand.New(rand.NewPCG(seed, 2))
+		members, task, end := randomHistory(rng)
+		day := task.Settings[len(task.Settings)-1].ValidFrom + 1 + Day(rng.IntN(int(end)))
+		edited := task
+		edited.Settings = append(slices.Clone(task.Settings), randomSettings(rng, members, day))
+		for d := Day(0); d < day; d++ {
+			if got, want := Compute(members, edited, d), Compute(members, task, d); !maps.Equal(got.Balances, want.Balances) || got.NextID != want.NextID {
+				t.Fatalf("seed %d: change on day %d altered day %d: %v, want %v", seed, day, d, got, want)
+			}
+		}
 	}
 }
 
@@ -288,13 +369,9 @@ func randomHistory(rng *rand.Rand) (members []Member, task Task, end Day) {
 		}
 		members = append(members, m)
 	}
-	task = Task{IntervalDays: 1 + rng.IntN(30), CreatedDay: day() / 4}
-	if rng.IntN(3) == 0 {
-		for _, m := range members {
-			if rng.IntN(2) == 0 {
-				task.Participants = append(task.Participants, m.ID)
-			}
-		}
+	task = Task{CreatedDay: day() / 4}
+	for from := task.CreatedDay; len(task.Settings) == 0 || (from < end && rng.IntN(2) == 0); from += 1 + day()/2 {
+		task.Settings = append(task.Settings, randomSettings(rng, members, from))
 	}
 	for d := task.CreatedDay + Day(rng.IntN(10)); d < end; d += Day(rng.IntN(15)) {
 		var home []string
@@ -309,8 +386,22 @@ func randomHistory(rng *rand.Rand) (members []Member, task Task, end Day) {
 	return members, task, end
 }
 
+func randomSettings(rng *rand.Rand, members []Member, from Day) Settings {
+	s := Settings{ValidFrom: from, IntervalDays: 1 + rng.IntN(30)}
+	if rng.IntN(3) == 0 {
+		for _, m := range members {
+			if rng.IntN(2) == 0 {
+				s.Participants = append(s.Participants, m.ID)
+			}
+		}
+	}
+	return s
+}
+
 func checkAssignment(t *testing.T, at string, members []Member, task Task, today Day, r Result) {
 	t.Helper()
+	participants := task.SettingsOn(today).Participants
+	alwaysAll := !slices.ContainsFunc(task.Settings, func(s Settings) bool { return len(s.Participants) > 0 })
 	lastDoer := ""
 	for _, c := range task.Completions {
 		if !c.Undone && c.Day <= today {
@@ -320,13 +411,13 @@ func checkAssignment(t *testing.T, at string, members []Member, task Task, today
 	candidates := 0
 	for _, m := range members {
 		candidate := m.LivesHere(today) && !m.Absent(today) &&
-			(len(task.Participants) == 0 || slices.Contains(task.Participants, m.ID))
+			(len(participants) == 0 || slices.Contains(participants, m.ID))
 		if candidate {
 			candidates++
 		} else if m.ID == r.NextID {
 			t.Fatalf("%s: %s is next but not available", at, m.ID)
 		}
-		if len(task.Participants) == 0 && m.LeftAt != nil && *m.LeftAt <= today && r.Balances[m.ID] != 0 {
+		if alwaysAll && m.LeftAt != nil && *m.LeftAt <= today && r.Balances[m.ID] != 0 {
 			t.Fatalf("%s: %s left with balance %g", at, m.ID, r.Balances[m.ID])
 		}
 	}

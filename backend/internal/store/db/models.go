@@ -136,12 +136,13 @@ type ShoppingItem struct {
 }
 
 type Task struct {
-	ID                  uuid.UUID
-	HouseholdID         uuid.UUID
-	RoomID              *uuid.UUID
-	Title               string
-	Description         string
-	Kind                string
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	RoomID      *uuid.UUID
+	Title       string
+	Description string
+	Kind        string
+	// Current value, see task_settings for the history
 	IntervalDays        *int32
 	EffortWeight        float64
 	Points              int32
@@ -151,9 +152,11 @@ type Task struct {
 	DeletedAt           *time.Time
 }
 
-type TaskParticipant struct {
-	TaskID       uuid.UUID
-	MembershipID uuid.UUID
+type TaskSetting struct {
+	TaskID         uuid.UUID
+	ValidFrom      time.Time
+	IntervalDays   *int32
+	ParticipantIds []uuid.UUID
 }
 
 type User struct {

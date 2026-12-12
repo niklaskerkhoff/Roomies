@@ -58,16 +58,20 @@ RETURNING *;
 UPDATE tasks SET deleted_at = sqlc.arg(now)::timestamptz
 WHERE id = $1 AND household_id = $2 AND deleted_at IS NULL;
 
--- name: ListTaskParticipants :many
-SELECT p.* FROM task_participants p JOIN tasks t ON t.id = p.task_id
+-- name: ListTaskSettings :many
+-- All versions of the settings of all tasks, oldest first.
+SELECT s.* FROM task_settings s JOIN tasks t ON t.id = s.task_id
 WHERE t.household_id = $1 AND t.deleted_at IS NULL
-ORDER BY p.task_id, p.membership_id;
+ORDER BY s.task_id, s.valid_from;
 
--- name: ClearTaskParticipants :exec
-DELETE FROM task_participants WHERE task_id = $1;
+-- name: GetLatestTaskSettings :one
+SELECT * FROM task_settings WHERE task_id = $1 ORDER BY valid_from DESC LIMIT 1;
 
--- name: AddTaskParticipant :exec
-INSERT INTO task_participants (task_id, membership_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+-- name: DeleteTaskSettingsFrom :exec
+DELETE FROM task_settings WHERE task_id = $1 AND valid_from >= sqlc.arg(day)::date;
+
+-- name: CreateTaskSettings :exec
+INSERT INTO task_settings (task_id, valid_from, interval_days, participant_ids) VALUES ($1, $2, $3, $4);
 
 -- name: ListValidCompletions :many
 -- All completions that count, oldest first.

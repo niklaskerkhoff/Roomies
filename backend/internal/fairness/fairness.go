@@ -1,8 +1,9 @@
 // Package fairness decides who is next for a recurring task.
 //
 // It is pure and deterministic: the result is a function of the complete history of a
-// task, nothing is stored. Retroactive changes (a forgotten absence, an undone
-// completion) therefore act as if they had been known from the start.
+// task, nothing is stored. Facts that become known later (a forgotten absence, an undone
+// completion) therefore act as if they had been known from the start. Changed settings of
+// the task, in contrast, only apply from the day of the change on.
 //
 // Every completion is worth one unit. The doer is credited with it and everybody who was
 // present while the mess accumulated is debited with a share, so the balances of all
@@ -55,12 +56,29 @@ type Completion struct {
 	Undone bool
 }
 
+// Settings are the settings of a task from a day on, until the next version takes over.
+type Settings struct {
+	ValidFrom    Day
+	IntervalDays int
+	Participants []string // ids of the members taking part; empty means all
+}
+
 // Task is a recurring task with its completions in chronological order.
 type Task struct {
-	IntervalDays int
-	CreatedDay   Day
-	Participants []string // ids of the members taking part; empty means all
-	Completions  []Completion
+	CreatedDay  Day
+	Settings    []Settings // at least one, ordered by ValidFrom
+	Completions []Completion
+}
+
+// SettingsOn returns the settings valid on day d. The first version also covers all days
+// before it.
+func (t Task) SettingsOn(d Day) Settings {
+	for _, s := range slices.Backward(t.Settings) {
+		if s.ValidFrom <= d {
+			return s
+		}
+	}
+	return t.Settings[0]
 }
 
 // Result is the state of a task on a given day.
@@ -113,8 +131,13 @@ func newEngine(members []Member, task Task) *engine {
 	return e
 }
 
+// eligible reports whether the member lives here and takes part in the task on day d.
 func (e *engine) eligible(m Member, d Day) bool {
-	return m.LivesHere(d) && (len(e.task.Participants) == 0 || slices.Contains(e.task.Participants, m.ID))
+	if !m.LivesHere(d) {
+		return false
+	}
+	participants := e.task.SettingsOn(d).Participants
+	return len(participants) == 0 || slices.Contains(participants, m.ID)
 }
 
 // present reports whether the member counts as contributing to the mess on day d. The
@@ -124,8 +147,9 @@ func (e *engine) present(m Member, d Day) bool {
 	if !e.eligible(m, d) {
 		return false
 	}
+	grace := Day(e.task.SettingsOn(d).IntervalDays)
 	for _, a := range m.Absences {
-		if a.Contains(d) && d >= a.Start+Day(e.task.IntervalDays) {
+		if a.Contains(d) && d >= a.Start+grace {
 			return false
 		}
 	}

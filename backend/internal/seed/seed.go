@@ -187,7 +187,18 @@ func createChores(ctx context.Context, q *db.Queries, h db.Household, members []
 		}
 		roomIDs[i] = room.ID
 	}
-	if _, err := q.CreateTask(ctx, db.CreateTaskParams{
+	loc, err := time.LoadLocation(h.Timezone)
+	if err != nil {
+		return err
+	}
+	createTask := func(p db.CreateTaskParams) (db.Task, error) {
+		task, err := q.CreateTask(ctx, p)
+		if err != nil {
+			return task, err
+		}
+		return task, tasks.SaveSettings(ctx, q, task.ID, schedule.DayOf(p.CreatedAt, loc), p.IntervalDays, nil)
+	}
+	if _, err := createTask(db.CreateTaskParams{
 		ID: store.NewID(), HouseholdID: h.ID, Title: "Altglas wegbringen", Description: "Die Tüten stehen im Flur.",
 		Kind: "one_off", EffortWeight: 1, Points: 2, PointsDeadlineHours: ptr(int32(24)), CreatedAt: now.Add(-3 * time.Hour),
 	}); err != nil {
@@ -195,7 +206,7 @@ func createChores(ctx context.Context, q *db.Queries, h db.Household, members []
 	}
 	rng := rand.New(rand.NewPCG(1, 2)) // deterministic demo data
 	for _, c := range chores {
-		task, err := q.CreateTask(ctx, db.CreateTaskParams{
+		task, err := createTask(db.CreateTaskParams{
 			ID: store.NewID(), HouseholdID: h.ID, RoomID: &roomIDs[c.room], Title: c.title, Kind: "recurring",
 			IntervalDays: &c.interval, EffortWeight: c.effort, CreatedAt: start,
 		})
