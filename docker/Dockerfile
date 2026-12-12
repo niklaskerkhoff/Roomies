@@ -17,15 +17,16 @@ RUN pnpm --filter @roomies/web build
 # 2. Server with the embedded PWA
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS server
 WORKDIR /src
-COPY backend/go.mod backend/go.sum ./
-RUN go mod download
 COPY backend/ ./
 COPY --from=web /app/apps/web/dist ./internal/web/dist
 ARG TARGETOS TARGETARCH
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
+# No `go mod download`: go.mod also lists the development tools.
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
 
 # 3. Runtime
 FROM gcr.io/distroless/static:nonroot
+LABEL org.opencontainers.image.title=roomies
 COPY --from=server /out/server /server
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD ["/server", "healthcheck"]

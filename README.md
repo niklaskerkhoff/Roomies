@@ -5,19 +5,25 @@ reward shop, and a status board. Go + PostgreSQL backend, React PWA in a pnpm mo
 
 ## Development
 
-Only Docker and `make` are needed on the host.
+Needed on the host: Go, Node with pnpm (`corepack enable`), Docker and `make`. The exact versions of
+Go and pnpm are fetched automatically; all other tools are pinned in `backend/go.mod` and
+`package.json`. Docker runs Postgres and, for `make build` and `make e2e`, the production image.
 
 ```bash
-make dev     # http://localhost:5173, hot reload for backend and web app
-make test    # Go unit + integration tests (testcontainers) and Vitest
+make dev     # http://localhost:5173, hot reload for backend and web app, Ctrl+C stops it
+make seed    # demo household in the dev database
+make test    # Go unit + integration tests and Vitest
 make lint    # go vet, golangci-lint, ESLint, tsc
-make e2e     # Playwright smoke tests against the production image
-make seed    # demo household for the running dev stack
 make gen     # regenerate code after editing api/openapi.yaml, SQL queries or migrations
+make e2e     # build the production image and run the Playwright smoke tests against it
+make docker-clean # remove the build cache and dangling images of this project
 ```
 
-Run `make help` for all targets. Ports can be changed with `WEB_PORT` and `DB_PORT`.
+Run `make help` for all targets. Ports can be changed with `WEB_PORT`, `BACKEND_PORT` and `DB_PORT`.
 The logins of the demo household are in `backend/internal/seed/seed.go`.
+
+Go integration tests create throwaway databases on the dev Postgres. To use a container of their
+own instead (testcontainers), run `TEST_DATABASE_URL= make test-go`.
 
 There is no service worker in development, so push notifications and the offline mode only work
 with the production image (`docker compose up --build`).

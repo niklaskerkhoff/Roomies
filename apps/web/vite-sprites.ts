@@ -9,7 +9,7 @@ const TYPES: Record<string, string> = { '.json': 'application/json', '.png': 'im
  * Serves the sprite assets below /pixel/ in development and copies the built-in ones
  * into the build. An external asset folder wins over the built-in one, as in production.
  */
-export function sprites({ builtin, external }: { builtin: string; external: string }): Plugin {
+export function sprites({ builtin, external }: { builtin: string; external?: string }): Plugin {
   let root = ''
   let outDir = ''
   return {
@@ -22,7 +22,8 @@ export function sprites({ builtin, external }: { builtin: string; external: stri
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://localhost').pathname
         if (!url.startsWith(PREFIX)) return next()
-        for (const dir of [external, root]) {
+        for (const dir of [external && path.resolve(external), root]) {
+          if (!dir) continue
           const file = path.join(dir, url.slice(PREFIX.length))
           if (file.startsWith(dir + path.sep) && fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
             res.setHeader('Content-Type', TYPES[path.extname(file)] ?? 'application/octet-stream')

@@ -1,56 +1,95 @@
-# Everything runs in Docker; only docker and make are needed on the host.
-DEV := docker compose -f compose.dev.yaml
-RUN := $(DEV) run --rm --build --quiet-build
+# Go and Node run on the host, databases in Docker. See "Development" in the README.
+WEB_PORT ?= 5173
+BACKEND_PORT ?= 8088
+DB_PORT ?= 5432
+DEV_DATABASE_URL := postgres://roomies:roomies@localhost:$(DB_PORT)/roomies?sslmode=disable
+# Tests create their own databases on the dev server. Set it to "" to use testcontainers instead.
+TEST_DATABASE_URL ?= $(DEV_DATABASE_URL)
+
+COMPOSE_DEV := DB_PORT=$(DB_PORT) docker compose -f compose.dev.yaml
+GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@latest
+# Own builder, so that the build cache can be removed without touching other projects.
+BUILDER := roomies
+IMAGE := roomies:latest
+DEV_ENV := APP_ENV=development LISTEN_ADDR=127.0.0.1:$(BACKEND_PORT) APP_BASE_URL=http://localhost:$(WEB_PORT) \
+	DATABASE_URL="$(DEV_DATABASE_URL)" SESSION_SECRET=dev-only-secret
 
 .DEFAULT_GOAL := help
-.PHONY: help dev down gen check-gen test test-go test-web e2e lint fmt migrate-new seed vapid sprites build
+.PHONY: help need-go need-pnpm deps db dev down gen check-gen test test-go test-web e2e lint fmt audit \
+	migrate-new seed vapid sprites builder build docker-clean
 
 help: ## List targets
-	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{split($$1, t, ":"); printf "  %-14s %s\n", t[1], $$2}'
 
-dev: ## Start the dev stack with hot reload on http://localhost:5173 (ARGS=-d to detach)
-	$(DEV) up --build $(ARGS)
+need-go:
+	@command -v go >/dev/null || { echo "go is missing: install it from https://go.dev/dl (the exact version is fetched automatically)"; exit 1; }
 
-down: ## Stop the dev stack (keeps the database volume)
-	$(DEV) down
+need-pnpm:
+	@command -v pnpm >/dev/null || { echo "pnpm is missing: run 'corepack enable' (the exact version is fetched automatically)"; exit 1; }
 
-gen: ## Regenerate sqlc, Go server stubs and the TS client types
-	$(RUN) gen
+deps: need-pnpm ## Install the Node dependencies
+	@pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+
+db: ## Start the dev database
+	@$(COMPOSE_DEV) up -d --wait db
+
+dev: need-go deps db ## Start the dev stack with hot reload on http://localhost:5173, Ctrl+C stops it
+	@trap 'kill $$(jobs -p) 2>/dev/null; wait' EXIT; trap 'exit 0' INT TERM; \
+	(cd backend && exec env $(DEV_ENV) go tool air) & \
+	(cd apps/web && exec env API_PROXY_TARGET=http://127.0.0.1:$(BACKEND_PORT) WEB_PORT=$(WEB_PORT) node_modules/.bin/vite --host) & \
+	wait
+
+down: ## Stop the dev database (keeps its data)
+	$(COMPOSE_DEV) down
+
+# CGO_ENABLED=0 makes sqlc use its WebAssembly parser, so no C toolchain is needed.
+gen: need-go deps ## Regenerate sqlc, Go server stubs and the TS client types
+	cd backend && CGO_ENABLED=0 go tool sqlc generate
+	cd backend && go tool oapi-codegen -config internal/http/api/oapi-codegen.yaml ../api/openapi.yaml
+	pnpm exec openapi-typescript api/openapi.yaml --default-non-nullable=false -o packages/api/src/schema.gen.ts
 
 check-gen: gen ## Fail if generated code is not up to date
 	git diff --exit-code -- backend/internal/store backend/internal/http/api packages/api/src/schema.gen.ts
 
 test: test-go test-web ## Run all unit and integration tests
 
-test-go: ## Go tests (integration tests start Postgres via testcontainers)
-	$(RUN) go-tools go test -race ./...
+test-go: need-go $(if $(TEST_DATABASE_URL),db) ## Go tests with a real Postgres
+	cd backend && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" go test -race ./...
 
-test-web: ## Vitest
-	$(RUN) web-tools sh -c "pnpm install --frozen-lockfile && pnpm test"
+test-web: deps ## Vitest
+	pnpm test
 
-e2e: ## Playwright smoke tests against the production image
-	docker compose -f compose.e2e.yaml up --build --exit-code-from e2e --abort-on-container-exit; \
-	status=$$?; docker compose -f compose.e2e.yaml down -v; exit $$status
+lint: need-go deps ## go vet, golangci-lint, eslint, tsc
+	cd backend && go vet ./... && $(GOLANGCI_LINT) run ./...
+	pnpm lint && pnpm typecheck
 
-lint: ## go vet, golangci-lint, eslint, tsc
-	$(RUN) go-tools sh -c "go vet ./... && golangci-lint run ./..."
-	$(RUN) web-tools sh -c "pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck"
+fmt: need-go ## Format Go code
+	cd backend && gofmt -w .
 
-fmt: ## Format Go code
-	$(RUN) go-tools gofmt -w .
-
-migrate-new: ## Create a migration: make migrate-new name=add_foo
+migrate-new: need-go ## Create a migration: make migrate-new name=add_foo
 	@test -n "$(name)" || (echo "usage: make migrate-new name=add_foo" && exit 1)
-	$(RUN) gen goose -dir backend/migrations -s create $(name) sql
+	cd backend && go tool goose -dir migrations -s create $(name) sql
 
-seed: ## Create the demo household in the running dev database
-	$(RUN) backend go run ./cmd/server seed
+seed: need-go db ## Create the demo household in the dev database
+	@cd backend && $(DEV_ENV) go run ./cmd/server seed
 
-vapid: ## Generate VAPID keys for Web Push
-	@$(RUN) --no-deps backend go run ./cmd/server gen-vapid
+vapid: need-go ## Generate VAPID keys for Web Push
+	@cd backend && go run ./cmd/server gen-vapid
 
 sprites: ## Regenerate placeholder sprites and app icons
-	$(RUN) web-tools node tools/sprites/generate.mjs
+	node tools/sprites/generate.mjs
 
-build: ## Build the production image
-	docker compose build
+builder:
+	@docker buildx inspect $(BUILDER) >/dev/null 2>&1 || docker buildx create --name $(BUILDER) --driver docker-container >/dev/null
+
+build: builder ## Build the production image for this machine's architecture
+	docker buildx build --builder $(BUILDER) --load -t $(IMAGE) -f docker/Dockerfile .
+
+e2e: deps build ## Playwright smoke tests against the production image
+	docker compose -f compose.e2e.yaml up --exit-code-from e2e --abort-on-container-exit; \
+	status=$$?; docker compose -f compose.e2e.yaml down -v; exit $$status
+
+docker-clean: ## Remove this project's build cache and dangling images
+	-docker buildx rm $(BUILDER)
+	docker image prune -f --filter label=org.opencontainers.image.title=roomies

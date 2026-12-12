@@ -3,7 +3,7 @@ name: roomies-e2e
 
 services:
   app:
-    build: { context: ., dockerfile: docker/Dockerfile }
+    image: roomies:latest # built by `make build`
     depends_on:
       db:
         condition: service_healthy

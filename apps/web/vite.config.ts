@@ -6,7 +6,7 @@ import { sprites } from './vite-sprites'
 export default defineConfig({
   plugins: [
     react(),
-    sprites({ builtin: '../../assets', external: '/assets-external' }),
+    sprites({ builtin: '../../assets', external: process.env.ASSET_DIR }),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -32,12 +32,10 @@ export default defineConfig({
     }),
   ],
   server: {
-    port: 5173,
+    port: Number(process.env.WEB_PORT ?? 5173),
     strictPort: true,
-    // The container sees edits through a bind mount.
-    watch: { usePolling: process.env.VITE_POLL === 'true' },
     proxy: {
-      '/api': { target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080', ws: true },
+      '/api': { target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8088', ws: true },
     },
   },
 })
