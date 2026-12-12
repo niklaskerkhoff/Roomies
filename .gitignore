@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# database dumps, contain personal data
+/backups/
+
 # node
 node_modules/
 .pnpm-store/

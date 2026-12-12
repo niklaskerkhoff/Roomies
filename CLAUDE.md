@@ -30,6 +30,7 @@ Keep this list up to date (`make help` prints all targets). They need Go, Node w
 - `make seed`: demo household in the dev database
 - `make test`: Go and Vitest tests (`make test-go`, `make test-web`)
 - `make lint` / `make fmt`: go vet, golangci-lint, ESLint, tsc / gofmt
+- `make audit`: govulncheck and pnpm audit
 - `make gen`: regenerate code after editing `api/openapi.yaml`, `backend/queries/` or migrations (`make check-gen` verifies)
 - `make migrate-new name=…`: new goose migration
 - `make sprites`: regenerate placeholder sprites and icons
