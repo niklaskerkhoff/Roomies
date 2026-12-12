@@ -1,6 +1,6 @@
 // Command server runs the Roomies API and serves the PWA.
 //
-// Subcommands: serve (default), healthcheck.
+// Subcommands: serve (default), healthcheck, seed.
 package main
 
 import (
@@ -12,12 +12,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the runtime image has no zoneinfo
 
 	"roomies/internal/config"
 	httpapi "roomies/internal/http"
+	"roomies/internal/seed"
 	"roomies/internal/store"
 )
 
@@ -35,6 +37,8 @@ func main() {
 		err = serve(ctx)
 	case "healthcheck":
 		err = healthcheck(ctx)
+	case "seed":
+		err = runSeed(ctx)
 	default:
 		err = fmt.Errorf("unknown command %q", cmd)
 	}
@@ -83,6 +87,31 @@ func serve(ctx context.Context) error {
 	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
+	return nil
+}
+
+// runSeed creates the demo household. The demo users have a public password, so this is
+// refused in production.
+func runSeed(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.Production() {
+		return errors.New("seed is only available with APP_ENV=development")
+	}
+	st, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	if err := st.Migrate(ctx); err != nil {
+		return err
+	}
+	if err := seed.Run(ctx, st, time.Now()); err != nil {
+		return err
+	}
+	fmt.Printf("Created the demo household. Log in as %s with the password %q.\n", strings.Join(seed.Emails, ", "), seed.Password)
 	return nil
 }
 
