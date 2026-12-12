@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { BalanceBars } from '../charts/Bars'
-import { DueLabel, useCompleteWithUndo } from '../tasks/TaskCard'
+import { DueLabel, PointsLabel, useCompleteWithUndo } from '../tasks/TaskCard'
 import { Button, ButtonLink, Empty, ErrorNote, Field, Page, Panel, QueryView, Select } from '../ui'
 import { formatDateTime } from '../ui/format'
 
@@ -39,7 +39,7 @@ function TaskDetails({ task }: { task: Task }) {
       [t('tasks.last'), task.lastCompletedAt ? `${nameOf(task.lastCompletedBy)}, ${formatDateTime(task.lastCompletedAt)}` : t('tasks.never')],
     ] as [string, React.ReactNode][] : []),
     ...(room ? [[t('tasks.room'), room.name] as [string, React.ReactNode]] : []),
-    ...(task.points > 0 ? [[t('tasks.points'), task.points] as [string, React.ReactNode]] : []),
+    ...(task.points > 0 ? [[t('tasks.points'), <PointsLabel key="points" task={task} />] as [string, React.ReactNode]] : []),
   ]
   return (
     <Page title={task.title} back actions={me?.role === 'admin' && <ButtonLink variant="quiet" to={`/tasks/${task.id}/edit`}>{t('common.edit')}</ButtonLink>}>

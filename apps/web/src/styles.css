@@ -131,6 +131,12 @@ legend { padding: 0; font-weight: 600; }
 .shopping-item.checked .checkbox span { text-decoration: line-through; }
 .icon-button { width: 44px; height: 44px; border: 0; background: none; color: var(--ink-soft); cursor: pointer; }
 
+/* shop */
+.star { color: #8a5200; font-weight: 600; white-space: nowrap; }
+.balance { font-size: 2rem; text-align: center; }
+.points-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.4rem; }
+.points-row li { display: grid; justify-items: center; }
+
 /* charts */
 .bars { display: grid; gap: 0.45rem; }
 .bars li { display: grid; grid-template-columns: 5rem 1fr 3.6rem; gap: 0.5rem; align-items: center; font-size: 0.95rem; }

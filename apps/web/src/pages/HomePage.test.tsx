@@ -16,7 +16,7 @@ const household: Household = {
 }
 const task = (id: string, title: string, nextAssigneeId: string | null, patch: Partial<Task> = {}): Task => ({
   id, title, nextAssigneeId, roomId: null, description: '', kind: 'recurring', intervalDays: 7, effortWeight: 1, points: 0,
-  pointsDeadlineHours: null, active: true, participantIds: [], createdAt: '2020-01-01T00:00:00Z', lastCompletedAt: null,
+  pointsDeadlineHours: null, pointsDeadlineAt: null, active: true, participantIds: [], createdAt: '2020-01-01T00:00:00Z', lastCompletedAt: null,
   lastCompletedBy: null, dueDate: '2020-01-08', overdue: true, balances: [], ...patch,
 })
 const routes = {

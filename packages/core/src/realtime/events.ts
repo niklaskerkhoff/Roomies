@@ -11,6 +11,9 @@ const STALE: Record<string, (hid: string) => QueryKey[]> = {
   'member.changed': (hid) => [queryKeys.household(hid), queryKeys.me],
   'character.changed': (hid) => [queryKeys.overview(hid)],
   'household.changed': (hid) => [queryKeys.overview(hid), queryKeys.tasks(hid), queryKeys.me],
+  'points.changed': (hid) => [queryKeys.points(hid)],
+  'voucher.changed': (hid) => [queryKeys.vouchers(hid)],
+  'shop.changed': (hid) => [queryKeys.shop(hid)],
   'shopping.changed': (hid) => [queryKeys.shopping(hid)],
 }
 

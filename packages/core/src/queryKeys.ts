@@ -7,6 +7,9 @@ export const queryKeys = {
   tasks: (hid: string) => ['household', hid, 'tasks'] as const,
   absences: (hid: string) => ['household', hid, 'absences'] as const,
   completions: (hid: string) => ['household', hid, 'completions'] as const,
+  points: (hid: string) => ['household', hid, 'points'] as const,
+  shop: (hid: string) => ['household', hid, 'shop'] as const,
+  vouchers: (hid: string) => ['household', hid, 'vouchers'] as const,
   shopping: (hid: string) => ['household', hid, 'shopping'] as const,
   stats: (hid: string) => ['household', hid, 'stats'] as const,
 }

@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage'
 import { MorePage } from './pages/MorePage'
 import { RoomPage } from './pages/RoomPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ShopPage } from './pages/ShopPage'
 import { ShoppingPage } from './pages/ShoppingPage'
 import { StatsPage } from './pages/StatsPage'
 import { TaskEditorPage } from './pages/TaskEditorPage'
@@ -58,6 +59,7 @@ export function App() {
         <Route path="/tasks/:id/edit" element={<TaskEditorPage />} />
         <Route path="/flat" element={<FlatPage />} />
         <Route path="/rooms/:id" element={<RoomPage />} />
+        <Route path="/shop" element={<ShopPage />} />
         <Route path="/shopping" element={<ShoppingPage />} />
         <Route path="/absences" element={<AbsencesPage />} />
         <Route path="/stats" element={<StatsPage />} />

@@ -13,7 +13,7 @@ let id = 0
 function task(patch: Partial<Task> = {}): Task {
   return {
     id: `t${++id}`, roomId: 'kitchen', title: 'Task', description: '', kind: 'recurring', intervalDays: 10, effortWeight: 1,
-    points: 0, pointsDeadlineHours: null, active: true, participantIds: [], createdAt: daysAgo(100), lastCompletedAt: daysAgo(0),
+    points: 0, pointsDeadlineHours: null, pointsDeadlineAt: null, active: true, participantIds: [], createdAt: daysAgo(100), lastCompletedAt: daysAgo(0),
     lastCompletedBy: null, dueDate: null, overdue: false, nextAssigneeId: null, balances: [], ...patch,
   }
 }

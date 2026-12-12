@@ -7,6 +7,7 @@ const ITEMS = [
   { to: '/', icon: '⌂', key: 'nav.home' },
   { to: '/flat', icon: '▦', key: 'nav.flat' },
   { to: '/shopping', icon: '☑', key: 'nav.shopping' },
+  { to: '/shop', icon: '★', key: 'nav.shop' },
   { to: '/more', icon: '≡', key: 'nav.more' },
 ] as const
 

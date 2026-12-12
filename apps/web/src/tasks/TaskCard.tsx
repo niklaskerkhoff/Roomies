@@ -1,10 +1,11 @@
 import {
-  formatDue, urgency, useCompleteTask, useCurrentHousehold, useHousehold, useToday, useUndoCompletion, type Task,
+  formatDue, pointsOffer, urgency, useCompleteTask, useCurrentHousehold, useHousehold, useNow, useToday, useUndoCompletion, type Task,
 } from '@roomies/core'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { CharacterSprite } from '../sprites/CharacterSprite'
 import { Button, ErrorNote } from '../ui'
+import { formatDateTime } from '../ui/format'
 import { useToast } from '../ui/Toast'
 
 export function DueLabel({ task }: { task: Task }) {
@@ -12,6 +13,18 @@ export function DueLabel({ task }: { task: Task }) {
   const today = useToday()
   const due = formatDue(task, today)
   return <span className={`due due-${task.active ? urgency(task, today) : 'later'}`}>{t(due.key, { count: due.count })}</span>
+}
+
+/** Points that can be earned at the moment, with the deadline. */
+export function PointsLabel({ task }: { task: Task }) {
+  const { t } = useTranslation()
+  const offer = pointsOffer(task, useNow())
+  if (!offer) return null
+  return (
+    <span className="star" aria-label={t('points.offer', { count: offer.points })}>
+      ★ {offer.points}{offer.until && ` ${t('points.until', { time: formatDateTime(offer.until) })}`}
+    </span>
+  )
 }
 
 /** Completes a task and offers to undo it. */
@@ -24,7 +37,8 @@ export function useCompleteWithUndo() {
     complete.mutate({ taskId: task.id, doerId }, {
       onSuccess: (completion) => {
         onDone?.()
-        show(t('tasks.completed', { title: task.title }), {
+        const earned = completion.pointsAwarded > 0 ? ` ★ +${completion.pointsAwarded}` : ''
+        show(t('tasks.completed', { title: task.title }) + earned, {
           label: t('tasks.undo'),
           run: () => undo.mutate(completion.id, { onError: () => show(t('tasks.undoFailed')) }),
         })
@@ -52,6 +66,7 @@ export function TaskCard({ task, showRoom = true }: { task: Task; showRoom?: boo
             {showRoom && room && ` · ${room.name}`}
             {task.kind === 'recurring' && task.active && !mine && ` · ${assignee ? assignee.displayName : t('tasks.nobody')}`}
           </small>
+          {task.active && <small><PointsLabel task={task} /></small>}
         </Link>
         {task.active && (
           <Button variant={mine ? 'primary' : 'default'} busy={complete.isPending} aria-label={`${t(mine ? 'tasks.done' : 'tasks.takeOver')}: ${task.title}`}

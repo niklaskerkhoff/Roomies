@@ -18,7 +18,8 @@
     "home": "Aufgaben",
     "flat": "WG",
     "more": "Mehr",
-    "shopping": "Einkauf"
+    "shopping": "Einkauf",
+    "shop": "Shop"
   },
   "roles": {
     "admin": "Admin",
@@ -114,7 +115,10 @@
     "already_completed": "Das hat schon jemand erledigt.",
     "already_undone": "Das wurde schon rückgängig gemacht.",
     "task_inactive": "Diese Aufgabe ist pausiert.",
-    "undo_expired": "Rückgängig machen geht nur innerhalb von 24 Stunden."
+    "undo_expired": "Rückgängig machen geht nur innerhalb von 24 Stunden.",
+    "insufficient_points": "Dafür reichen deine Punkte nicht.",
+    "shop_item_inactive": "Das ist gerade nicht im Angebot.",
+    "voucher_status": "Das geht mit diesem Gutschein nicht (mehr)."
   },
   "due": {
     "overdue_one": "seit gestern überfällig",
@@ -251,5 +255,44 @@
     "flat": "Pixelbild der WG mit allen Räumen",
     "returns": "ab {{date}}",
     "returnsOpen": "unbestimmt"
+  },
+  "points": {
+    "offer_one": "Ein Punkt",
+    "offer_other": "{{count}} Punkte",
+    "until": "bis {{time}}",
+    "reason": {
+      "task": "{{title}}",
+      "undone": "Rückgängig: {{title}}",
+      "purchase": "Gekauft: {{title}}",
+      "refund": "Zurückgegeben: {{title}}",
+      "fulfilled": "Gefallen: {{title}}",
+      "adjustment": "Korrektur"
+    }
+  },
+  "shop": {
+    "title": "Shop & Punkte",
+    "balance": "Dein Punktestand",
+    "favors": "Offene Gefallen",
+    "favorOf": "{{name}} hat einen Gutschein eingelöst",
+    "fulfill": "Erledigt",
+    "mine": "Meine Gutscheine",
+    "redeem": "Einlösen",
+    "return": "Zurückgeben",
+    "waiting": "Eingelöst – wartet auf jemanden, der es macht.",
+    "fulfilledBy": "Erfüllt von {{name}}",
+    "offers": "Angebote",
+    "empty": "Noch nichts im Angebot.",
+    "add": "Angebot hinzufügen",
+    "buy": "{{title}} für {{count}} Punkte kaufen",
+    "bought": "„{{title}}“ gekauft!",
+    "inactive": "Gerade nicht zu haben",
+    "itemTitle": "Was gibt es?",
+    "itemPlaceholder": "z. B. Jemand kocht für mich",
+    "itemDescription": "Beschreibung",
+    "cost": "Preis in Punkten",
+    "payFulfiller": "Wer den Gefallen tut, bekommt die Punkte",
+    "active": "Im Angebot",
+    "deleteConfirm": "Wirklich löschen? Gekaufte Gutscheine bleiben gültig.",
+    "ledger": "Verlauf"
   }
 }
