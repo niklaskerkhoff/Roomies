@@ -18,6 +18,7 @@ const ANIMATIONS = {
   'walk.right': { fps: 7, poses: walk('right') },
   'walk.up': { fps: 7, poses: walk('up') },
   clean: { fps: 4, poses: [{ dir: 'down', step: 0, bob: 0, sweep: 0 }, { dir: 'down', step: 0, bob: 1, sweep: 1 }] },
+  away: { fps: 1, poses: [{ dir: 'down', step: 0, bob: 0, away: true }, { dir: 'down', step: 0, bob: 1, away: true }] },
 }
 
 /** Adds a dark outline around everything drawn so far. */
@@ -193,6 +194,10 @@ const LAYERS = {
     if (sweep === undefined) return
     const foot = sweep === 0 ? 13 : 10
     c.line(12, 10 + bob, foot, 20, '#b07a45').rect(foot - 1, 19, 4, 1, '#7a4b2a').rect(foot - 2, 20, 5, 3, '#e8c25a').rect(foot - 2, 22, 5, 1, '#b98f35')
+  },
+  // The suitcase stands next to travellers.
+  'char.prop.suitcase': (c, { away }) => {
+    if (away) c.rect(11, 14, 4, 1, LINE).px(11, 15, LINE).px(14, 15, LINE).box(10, 16, 6, 7, '#b5634a', LINE).rect(11, 19, 4, 1, '#7d3f2f')
   },
 }
 

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { characters } from './characters.mjs'
 import { icon } from './icons.mjs'
+import { rooms } from './rooms.mjs'
 import { ui } from './ui.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
@@ -27,6 +28,10 @@ const addSheet = (name, canvas) => {
 const chars = characters()
 addSheet('characters', chars.sheet)
 Object.assign(manifest.sprites, chars.sprites)
+
+const scenes = rooms()
+for (const [name, canvas] of Object.entries(scenes.sheets)) addSheet(name, canvas)
+Object.assign(manifest.sprites, scenes.sprites)
 
 for (const [key, canvas] of Object.entries(ui)) {
   const name = key.replaceAll('.', '-')
