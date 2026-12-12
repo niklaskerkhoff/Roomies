@@ -10,7 +10,9 @@ Pixel-art flat-share (WG) app: chores with fair rotation, shopping list, effort 
 - When a handover is finished (or you have to stop early), write `docs/reports/NNN-report.md`: what was built, deviations and why, known issues, exact commands to run and test.
 
 ## Environment
-- Keep the host clean: Postgres, Go, Node, code generation and tests all run in Docker, driven by `make`. Do not install toolchains or databases on the host.
+- Build, test and lint with the host's Go and Node (pnpm), driven by `make`. Databases (Postgres) always run in Docker; do not install databases or other toolchains on the host.
+- Docker disk space is limited and shared with other projects. Build the production image and run `make e2e` (Playwright stays in Docker) only once, at the end of a handover. Build images only for the host architecture; multi-arch builds happen only in GitHub Actions.
+- Check `docker system df` before large builds. Use a dedicated buildx builder for this project so its cache can be removed on its own. Afterwards remove this project's dangling images and build cache; never touch other projects' containers, images, volumes or cache.
 - Code, tests, comments and docs in English. UI text in German via i18n keys.
 
 ## Git
