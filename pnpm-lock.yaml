@@ -303,6 +303,9 @@ importers:
       '@roomies/api':
         specifier: workspace:*
         version: link:../api
+      '@roomies/scene':
+        specifier: workspace:*
+        version: link:../scene
       '@tanstack/react-query':
         specifier: ^5.108.7
         version: 5.108.7(@types/react@19.3.3)(react@19.3.1)

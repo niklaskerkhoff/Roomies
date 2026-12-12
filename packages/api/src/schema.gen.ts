@@ -290,7 +290,7 @@ export interface components {
              * @description IANA timezone
              * @default Europe/Berlin
              */
-            timezone: string;
+            timezone?: string;
         };
         HouseholdPatch: {
             name?: string;
@@ -333,9 +333,9 @@ export interface components {
         };
         InviteCreate: {
             /** @default 7 */
-            expiresInDays: number;
+            expiresInDays?: number;
             /** @default 10 */
-            maxUses: number;
+            maxUses?: number;
         };
         Invite: {
             /** @description Only returned once */

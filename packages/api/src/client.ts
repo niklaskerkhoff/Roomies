@@ -1,4 +1,4 @@
-import createClient, { type Client } from 'openapi-fetch'
+import createClient, { type Client, type ClientOptions } from 'openapi-fetch'
 import type { paths } from './schema.gen'
 
 export type ApiClient = Client<paths>
@@ -8,7 +8,7 @@ export interface ApiClientOptions {
   baseUrl?: string
   /** Bearer token for clients without cookies (React Native). */
   getToken?: () => string | null | Promise<string | null>
-  fetch?: typeof fetch
+  fetch?: ClientOptions['fetch']
 }
 
 /** Creates the typed client. Cookies are used unless `getToken` yields a token. */

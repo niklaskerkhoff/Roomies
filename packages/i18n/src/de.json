@@ -1,6 +1,49 @@
 {
-  "app": {
-    "name": "Roomies",
-    "tagline": "Eure WG in Pixeln"
+  "app": { "name": "Roomies", "tagline": "Eure WG in Pixeln" },
+  "common": {
+    "back": "Zurück", "cancel": "Abbrechen", "loading": "Lädt …", "retry": "Nochmal versuchen", "save": "Speichern", "you": "du"
+  },
+  "nav": { "label": "Hauptmenü", "home": "Aufgaben", "more": "Mehr" },
+  "roles": { "admin": "Admin", "member": "Mitglied" },
+  "auth": {
+    "email": "E-Mail", "login": "Anmelden", "logout": "Abmelden", "name": "Dein Name", "password": "Passwort",
+    "passwordHint": "Mindestens 10 Zeichen", "register": "Registrieren",
+    "toLogin": "Schon ein Konto? Anmelden", "toRegister": "Noch kein Konto? Registrieren"
+  },
+  "join": { "title": "Einladung in „{{name}}“", "as": "Du bist angemeldet als {{name}}.", "accept": "Beitreten" },
+  "welcome": {
+    "title": "Willkommen!", "create": "Neue WG gründen", "name": "Name der WG", "namePlaceholder": "z. B. Villa Kunterbunt",
+    "submit": "WG gründen", "join": "Oder einer WG beitreten", "joinHint": "Lass dir von deiner WG einen Einladungslink schicken und öffne ihn hier im Browser."
+  },
+  "character": {
+    "title": "Figur bearbeiten", "createTitle": "Erstelle deine Figur", "random": "Zufall", "skin": "Hautton", "hair": "Frisur",
+    "hairColor": "Haarfarbe", "top": "Oberteil", "bottom": "Unterteil", "accessory": "Extra", "none": "Kein Extra"
+  },
+  "home": { "hello": "Hallo {{name}}!" },
+  "settings": {
+    "title": "Einstellungen", "profile": "Profil", "household": "WG", "members": "Mitbewohner:innen", "role": "Rolle",
+    "switchHousehold": "WG wechseln", "invite": "Einladen", "inviteHint": "Der Link ist 7 Tage gültig und für bis zu 10 Personen.",
+    "inviteLink": "Einladungslink", "createInvite": "Link erstellen", "share": "Link teilen", "copied": "Kopiert!",
+    "moveOut": "Auszug eintragen", "moveOutDate": "Auszugsdatum", "moveOutHint": "Ab diesem Tag gehört die Person nicht mehr zur WG.",
+    "undoMoveOut": "Auszug zurücknehmen",
+    "leavesOn": "zieht aus am {{date}}", "leftOn": "ausgezogen am {{date}}"
+  },
+  "errors": {
+    "unknown": "Da ist etwas schiefgelaufen.",
+    "network": "Keine Verbindung zum Server.",
+    "unavailable": "Der Server ist gerade nicht erreichbar.",
+    "internal": "Da ist auf dem Server etwas schiefgelaufen.",
+    "unauthenticated": "Bitte melde dich neu an.",
+    "forbidden": "Das darfst du hier nicht.",
+    "not_found": "Das gibt es nicht (mehr).",
+    "invalid_request": "Bitte prüfe deine Eingaben.",
+    "invalid_email": "Diese E-Mail-Adresse ist ungültig.",
+    "invalid_password": "Das Passwort braucht mindestens 10 Zeichen.",
+    "invalid_credentials": "E-Mail oder Passwort ist falsch.",
+    "email_taken": "Für diese E-Mail gibt es schon ein Konto.",
+    "invite_invalid": "Dieser Einladungslink ist ungültig oder abgelaufen.",
+    "already_member": "Du wohnst schon in dieser WG.",
+    "last_admin": "Die WG braucht mindestens eine Admin-Person.",
+    "membership_closed": "Die Person ist inzwischen wieder eingezogen."
   }
 }
