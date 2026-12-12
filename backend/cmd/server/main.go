@@ -19,6 +19,7 @@ import (
 
 	"roomies/internal/config"
 	httpapi "roomies/internal/http"
+	"roomies/internal/realtime"
 	"roomies/internal/seed"
 	"roomies/internal/store"
 )
@@ -66,12 +67,14 @@ func serve(ctx context.Context) error {
 		return err
 	}
 
+	hub := &realtime.Hub{}
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st}).Handler(),
+		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Hub: hub}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
+	srv.RegisterOnShutdown(hub.Shutdown) // hijacked connections are not closed otherwise
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
 	slog.Info("listening", "addr", cfg.ListenAddr, "baseUrl", cfg.BaseURL.String())

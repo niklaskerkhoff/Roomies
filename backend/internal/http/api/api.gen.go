@@ -349,6 +349,39 @@ type Session struct {
 	User      User                      `json:"user"`
 }
 
+// ShoppingItem defines model for ShoppingItem.
+type ShoppingItem struct {
+	AddedAt   time.Time                             `json:"addedAt"`
+	AddedBy   openapi_types.UUID                    `json:"addedBy"`
+	CheckedAt nullable.Nullable[time.Time]          `json:"checkedAt"`
+	CheckedBy nullable.Nullable[openapi_types.UUID] `json:"checkedBy"`
+	Id        openapi_types.UUID                    `json:"id"`
+	Name      string                                `json:"name"`
+	Quantity  nullable.Nullable[string]             `json:"quantity"`
+}
+
+// ShoppingItemCreate defines model for ShoppingItemCreate.
+type ShoppingItemCreate struct {
+	Name     string                    `json:"name"`
+	Quantity nullable.Nullable[string] `json:"quantity,omitempty"`
+}
+
+// ShoppingItemPatch defines model for ShoppingItemPatch.
+type ShoppingItemPatch struct {
+	Checked  *bool                     `json:"checked,omitempty"`
+	Name     *string                   `json:"name,omitempty"`
+	Quantity nullable.Nullable[string] `json:"quantity,omitempty"`
+}
+
+// ShoppingList defines model for ShoppingList.
+type ShoppingList struct {
+	// Items Open items first
+	Items []ShoppingItem `json:"items"`
+
+	// Suggestions Formerly bought items that are not on the list
+	Suggestions []string `json:"suggestions"`
+}
+
 // Stats defines model for Stats.
 type Stats struct {
 	Members []MemberStats `json:"members"`
@@ -448,6 +481,9 @@ type Cid = openapi_types.UUID
 // Hid defines model for hid.
 type Hid = openapi_types.UUID
 
+// Iid defines model for iid.
+type Iid = openapi_types.UUID
+
 // Mid defines model for mid.
 type Mid = openapi_types.UUID
 
@@ -502,6 +538,12 @@ type CreateRoomJSONRequestBody = RoomCreate
 
 // UpdateRoomJSONRequestBody defines body for UpdateRoom for application/json ContentType.
 type UpdateRoomJSONRequestBody = RoomPatch
+
+// AddShoppingItemJSONRequestBody defines body for AddShoppingItem for application/json ContentType.
+type AddShoppingItemJSONRequestBody = ShoppingItemCreate
+
+// UpdateShoppingItemJSONRequestBody defines body for UpdateShoppingItem for application/json ContentType.
+type UpdateShoppingItemJSONRequestBody = ShoppingItemPatch
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = TaskCreate
@@ -577,6 +619,18 @@ type ServerInterface interface {
 	// UpdateRoom Edit or reorder a room (admin)
 	// (PATCH /api/v1/households/{hid}/rooms/{rid})
 	UpdateRoom(w http.ResponseWriter, r *http.Request, hid Hid, rid Rid)
+	// GetShoppingList Open items, items checked in the last 24 hours and suggestions
+	// (GET /api/v1/households/{hid}/shopping)
+	GetShoppingList(w http.ResponseWriter, r *http.Request, hid Hid)
+
+	// (POST /api/v1/households/{hid}/shopping)
+	AddShoppingItem(w http.ResponseWriter, r *http.Request, hid Hid)
+
+	// (DELETE /api/v1/households/{hid}/shopping/{iid})
+	DeleteShoppingItem(w http.ResponseWriter, r *http.Request, hid Hid, iid Iid)
+	// UpdateShoppingItem Edit or (un)check an item
+	// (PATCH /api/v1/households/{hid}/shopping/{iid})
+	UpdateShoppingItem(w http.ResponseWriter, r *http.Request, hid Hid, iid Iid)
 	// GetStats Completions and balances per member
 	// (GET /api/v1/households/{hid}/stats)
 	GetStats(w http.ResponseWriter, r *http.Request, hid Hid)
@@ -1197,6 +1251,128 @@ func (siw *ServerInterfaceWrapper) UpdateRoom(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetShoppingList operation middleware
+func (siw *ServerInterfaceWrapper) GetShoppingList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetShoppingList(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddShoppingItem operation middleware
+func (siw *ServerInterfaceWrapper) AddShoppingItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddShoppingItem(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteShoppingItem operation middleware
+func (siw *ServerInterfaceWrapper) DeleteShoppingItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "iid" -------------
+	var iid Iid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "iid", r.PathValue("iid"), &iid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "iid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteShoppingItem(w, r, hid, iid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateShoppingItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdateShoppingItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "iid" -------------
+	var iid Iid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "iid", r.PathValue("iid"), &iid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "iid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateShoppingItem(w, r, hid, iid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetStats operation middleware
 func (siw *ServerInterfaceWrapper) GetStats(w http.ResponseWriter, r *http.Request) {
 
@@ -1661,6 +1837,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/completions", wrapper.ListCompletions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/completions/{cid}/undo", wrapper.UndoCompletion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/stats", wrapper.GetStats)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/shopping", wrapper.GetShoppingList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/shopping", wrapper.AddShoppingItem)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/households/{hid}/shopping/{iid}", wrapper.DeleteShoppingItem)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/households/{hid}/shopping/{iid}", wrapper.UpdateShoppingItem)
 
 	return m
 }
@@ -2486,6 +2666,160 @@ func (response UpdateRoomdefaultApplicationProblemPlusJSONResponse) VisitUpdateR
 	return err
 }
 
+type GetShoppingListRequestObject struct {
+	Hid Hid `json:"hid"`
+}
+
+type GetShoppingListResponseObject interface {
+	VisitGetShoppingListResponse(w http.ResponseWriter) error
+}
+
+type GetShoppingList200JSONResponse ShoppingList
+
+func (response GetShoppingList200JSONResponse) VisitGetShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShoppingListdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetShoppingListdefaultApplicationProblemPlusJSONResponse) VisitGetShoppingListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShoppingItemRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Body *AddShoppingItemJSONRequestBody
+}
+
+type AddShoppingItemResponseObject interface {
+	VisitAddShoppingItemResponse(w http.ResponseWriter) error
+}
+
+type AddShoppingItem201JSONResponse ShoppingItem
+
+func (response AddShoppingItem201JSONResponse) VisitAddShoppingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShoppingItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddShoppingItemdefaultApplicationProblemPlusJSONResponse) VisitAddShoppingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteShoppingItemRequestObject struct {
+	Hid Hid `json:"hid"`
+	Iid Iid `json:"iid"`
+}
+
+type DeleteShoppingItemResponseObject interface {
+	VisitDeleteShoppingItemResponse(w http.ResponseWriter) error
+}
+
+type DeleteShoppingItem204Response struct {
+}
+
+func (response DeleteShoppingItem204Response) VisitDeleteShoppingItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteShoppingItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteShoppingItemdefaultApplicationProblemPlusJSONResponse) VisitDeleteShoppingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShoppingItemRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Iid  Iid `json:"iid"`
+	Body *UpdateShoppingItemJSONRequestBody
+}
+
+type UpdateShoppingItemResponseObject interface {
+	VisitUpdateShoppingItemResponse(w http.ResponseWriter) error
+}
+
+type UpdateShoppingItem200JSONResponse ShoppingItem
+
+func (response UpdateShoppingItem200JSONResponse) VisitUpdateShoppingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShoppingItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateShoppingItemdefaultApplicationProblemPlusJSONResponse) VisitUpdateShoppingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetStatsRequestObject struct {
 	Hid Hid `json:"hid"`
 }
@@ -3015,6 +3349,18 @@ type StrictServerInterface interface {
 	// UpdateRoom Edit or reorder a room (admin)
 	// (PATCH /api/v1/households/{hid}/rooms/{rid})
 	UpdateRoom(ctx context.Context, request UpdateRoomRequestObject) (UpdateRoomResponseObject, error)
+	// GetShoppingList Open items, items checked in the last 24 hours and suggestions
+	// (GET /api/v1/households/{hid}/shopping)
+	GetShoppingList(ctx context.Context, request GetShoppingListRequestObject) (GetShoppingListResponseObject, error)
+
+	// (POST /api/v1/households/{hid}/shopping)
+	AddShoppingItem(ctx context.Context, request AddShoppingItemRequestObject) (AddShoppingItemResponseObject, error)
+
+	// (DELETE /api/v1/households/{hid}/shopping/{iid})
+	DeleteShoppingItem(ctx context.Context, request DeleteShoppingItemRequestObject) (DeleteShoppingItemResponseObject, error)
+	// UpdateShoppingItem Edit or (un)check an item
+	// (PATCH /api/v1/households/{hid}/shopping/{iid})
+	UpdateShoppingItem(ctx context.Context, request UpdateShoppingItemRequestObject) (UpdateShoppingItemResponseObject, error)
 	// GetStats Completions and balances per member
 	// (GET /api/v1/households/{hid}/stats)
 	GetStats(ctx context.Context, request GetStatsRequestObject) (GetStatsResponseObject, error)
@@ -3686,6 +4032,126 @@ func (sh *strictHandler) UpdateRoom(w http.ResponseWriter, r *http.Request, hid 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateRoomResponseObject); ok {
 		if err := validResponse.VisitUpdateRoomResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetShoppingList operation middleware
+func (sh *strictHandler) GetShoppingList(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request GetShoppingListRequestObject
+
+	request.Hid = hid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetShoppingList(ctx, request.(GetShoppingListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetShoppingList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetShoppingListResponseObject); ok {
+		if err := validResponse.VisitGetShoppingListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddShoppingItem operation middleware
+func (sh *strictHandler) AddShoppingItem(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request AddShoppingItemRequestObject
+
+	request.Hid = hid
+
+	var body AddShoppingItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddShoppingItem(ctx, request.(AddShoppingItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddShoppingItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddShoppingItemResponseObject); ok {
+		if err := validResponse.VisitAddShoppingItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteShoppingItem operation middleware
+func (sh *strictHandler) DeleteShoppingItem(w http.ResponseWriter, r *http.Request, hid Hid, iid Iid) {
+	var request DeleteShoppingItemRequestObject
+
+	request.Hid = hid
+	request.Iid = iid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteShoppingItem(ctx, request.(DeleteShoppingItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteShoppingItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteShoppingItemResponseObject); ok {
+		if err := validResponse.VisitDeleteShoppingItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateShoppingItem operation middleware
+func (sh *strictHandler) UpdateShoppingItem(w http.ResponseWriter, r *http.Request, hid Hid, iid Iid) {
+	var request UpdateShoppingItemRequestObject
+
+	request.Hid = hid
+	request.Iid = iid
+
+	var body UpdateShoppingItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateShoppingItem(ctx, request.(UpdateShoppingItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateShoppingItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateShoppingItemResponseObject); ok {
+		if err := validResponse.VisitUpdateShoppingItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

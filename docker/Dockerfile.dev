@@ -6,6 +6,8 @@ RUN go install github.com/air-verse/air@v1.67.5
 WORKDIR /src
 
 FROM golang:1.27-alpine AS go-tools
+# a C toolchain is needed for the race detector
+RUN apk add --no-cache build-base
 COPY --from=golangci/golangci-lint:v2.16.0-alpine /usr/bin/golangci-lint /usr/local/bin/golangci-lint
 WORKDIR /src
 

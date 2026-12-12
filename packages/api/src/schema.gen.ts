@@ -439,6 +439,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/households/{hid}/shopping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        /** Open items, items checked in the last 24 hours and suggestions */
+        get: operations["getShoppingList"];
+        put?: never;
+        post: operations["addShoppingItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/shopping/{iid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Shopping item id */
+                iid: components["parameters"]["iid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteShoppingItem"];
+        options?: never;
+        head?: never;
+        /** Edit or (un)check an item */
+        patch: operations["updateShoppingItem"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -771,6 +813,35 @@ export interface components {
                 balance: number;
             }[];
         };
+        ShoppingItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            quantity: string | null;
+            /** Format: uuid */
+            addedBy: string;
+            /** Format: date-time */
+            addedAt: string;
+            /** Format: uuid */
+            checkedBy: string | null;
+            /** Format: date-time */
+            checkedAt: string | null;
+        };
+        ShoppingList: {
+            /** @description Open items first */
+            items: components["schemas"]["ShoppingItem"][];
+            /** @description Formerly bought items that are not on the list */
+            suggestions: string[];
+        };
+        ShoppingItemCreate: {
+            name: string;
+            quantity?: string | null;
+        };
+        ShoppingItemPatch: {
+            name?: string;
+            quantity?: string | null;
+            checked?: boolean;
+        };
     };
     responses: {
         /** @description Error */
@@ -811,6 +882,8 @@ export interface components {
         tid: string;
         /** @description Completion id */
         cid: string;
+        /** @description Shopping item id */
+        iid: string;
     };
     requestBodies: never;
     headers: never;
@@ -1625,6 +1698,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stats"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getShoppingList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addShoppingItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingItemCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteShoppingItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Shopping item id */
+                iid: components["parameters"]["iid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateShoppingItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                /** @description Shopping item id */
+                iid: components["parameters"]["iid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingItemPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
                 };
             };
             default: components["responses"]["Problem"];

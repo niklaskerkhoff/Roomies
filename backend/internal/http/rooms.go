@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"roomies/internal/http/api"
+	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
 )
@@ -37,6 +38,7 @@ func (s *Server) CreateRoom(ctx context.Context, req api.CreateRoomRequestObject
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.HouseholdChanged, room.ID)
 	return api.CreateRoom201JSONResponse(toRoom(room)), nil
 }
 
@@ -67,6 +69,7 @@ func (s *Server) UpdateRoom(ctx context.Context, req api.UpdateRoomRequestObject
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.HouseholdChanged, room.ID)
 	return api.UpdateRoom200JSONResponse(toRoom(room)), nil
 }
 
@@ -82,6 +85,7 @@ func (s *Server) DeleteRoom(ctx context.Context, req api.DeleteRoomRequestObject
 	if n == 0 {
 		return nil, errNotFound
 	}
+	s.hub.Publish(req.Hid, realtime.HouseholdChanged, req.Rid)
 	return api.DeleteRoom204Response{}, nil
 }
 

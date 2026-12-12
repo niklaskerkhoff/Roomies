@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"roomies/internal/http/api"
+	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
 	"roomies/internal/tasks"
@@ -109,6 +110,7 @@ func (s *Server) CreateTask(ctx context.Context, req api.CreateTaskRequestObject
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.TaskUpdated, t.ID)
 	res, err := s.task(ctx, a, t.ID)
 	return api.CreateTask201JSONResponse(res), err
 }
@@ -158,6 +160,7 @@ func (s *Server) UpdateTask(ctx context.Context, req api.UpdateTaskRequestObject
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.TaskUpdated, req.Tid)
 	res, err := s.task(ctx, a, req.Tid)
 	return api.UpdateTask200JSONResponse(res), err
 }
@@ -175,6 +178,7 @@ func (s *Server) DeleteTask(ctx context.Context, req api.DeleteTaskRequestObject
 	if n == 0 {
 		return nil, errNotFound
 	}
+	s.hub.Publish(req.Hid, realtime.TaskUpdated, req.Tid)
 	return api.DeleteTask204Response{}, nil
 }
 
@@ -280,6 +284,7 @@ func (s *Server) CompleteTask(ctx context.Context, req api.CompleteTaskRequestOb
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.TaskCompleted, req.Tid)
 	return api.CompleteTask201JSONResponse(toCompletion(completion, task.Title, a)), nil
 }
 
@@ -313,6 +318,7 @@ func (s *Server) UndoCompletion(ctx context.Context, req api.UndoCompletionReque
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.CompletionUndone, req.Cid)
 	return api.UndoCompletion200JSONResponse(toCompletion(row.Completion, row.Title, a)), nil
 }
 

@@ -23,7 +23,7 @@ check-gen: gen ## Fail if generated code is not up to date
 test: test-go test-web ## Run all unit and integration tests
 
 test-go: ## Go tests (integration tests start Postgres via testcontainers)
-	$(RUN) go-tools go test ./...
+	$(RUN) go-tools go test -race ./...
 
 test-web: ## Vitest
 	$(RUN) web-tools sh -c "pnpm install --frozen-lockfile && pnpm test"

@@ -11,6 +11,7 @@ import (
 
 	"roomies/internal/auth"
 	"roomies/internal/http/api"
+	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
 )
@@ -111,6 +112,13 @@ func (s *Server) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject) (a
 	user, err := s.store.UpdateUserName(ctx, db.UpdateUserNameParams{ID: sess.user.ID, DisplayName: name})
 	if err != nil {
 		return nil, err
+	}
+	households, err := s.store.ListUserHouseholds(ctx, db.ListUserHouseholdsParams{UserID: user.ID, Now: s.now()})
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range households {
+		s.hub.Publish(h.ID, realtime.MemberChanged, h.MembershipID)
 	}
 	return api.UpdateMe200JSONResponse(toUser(user)), nil
 }

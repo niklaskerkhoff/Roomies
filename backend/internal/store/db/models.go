@@ -82,6 +82,17 @@ type Session struct {
 	CreatedAt time.Time
 }
 
+type ShoppingItem struct {
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	Name        string
+	Quantity    *string
+	AddedBy     uuid.UUID
+	AddedAt     time.Time
+	CheckedBy   *uuid.UUID
+	CheckedAt   *time.Time
+}
+
 type Task struct {
 	ID                  uuid.UUID
 	HouseholdID         uuid.UUID

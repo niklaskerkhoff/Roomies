@@ -9,7 +9,11 @@ info:
     member is a stable machine-readable identifier that clients map to a translation.
 
     Realtime events are delivered over a WebSocket at `/api/v1/ws?household={hid}`
-    (not part of this document because OpenAPI cannot describe it).
+    (server to client only, OpenAPI cannot describe it). Every message is a JSON object
+    `{type, householdId, payload}` with `payload.id` naming the changed object. Types:
+    `task.completed`, `task.updated`, `completion.undone`, `absence.changed`,
+    `member.changed`, `character.changed`, `household.changed` (name, rooms),
+    `shopping.changed`, `points.changed`, `voucher.changed`.
 paths:
   /healthz:
     get:
@@ -299,6 +303,40 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Stats' } } } }
         default: { $ref: '#/components/responses/Problem' }
+
+  # --- shopping -----------------------------------------------------------------
+  /api/v1/households/{hid}/shopping:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: getShoppingList
+      tags: [shopping]
+      summary: Open items, items checked in the last 24 hours and suggestions
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShoppingList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: addShoppingItem
+      tags: [shopping]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ShoppingItemCreate' } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShoppingItem' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/shopping/{iid}:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/iid' }]
+    patch:
+      operationId: updateShoppingItem
+      tags: [shopping]
+      summary: Edit or (un)check an item
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ShoppingItemPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShoppingItem' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteShoppingItem
+      tags: [shopping]
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
   # <paths>
 security:
   - cookie: []
@@ -315,6 +353,7 @@ components:
     rid: { name: rid, in: path, required: true, description: Room id, schema: { type: string, format: uuid } }
     tid: { name: tid, in: path, required: true, description: Task id, schema: { type: string, format: uuid } }
     cid: { name: cid, in: path, required: true, description: Completion id, schema: { type: string, format: uuid } }
+    iid: { name: iid, in: path, required: true, description: Shopping item id, schema: { type: string, format: uuid } }
     # <parameters>
   responses:
     Problem:
@@ -636,4 +675,35 @@ components:
               memberId: { type: string, format: uuid }
               completions: { type: integer }
               balance: { type: number, format: double }
+
+    # --- shopping ---
+    ShoppingItem:
+      type: object
+      required: [id, name, quantity, addedBy, addedAt, checkedBy, checkedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        quantity: { type: [string, 'null'] }
+        addedBy: { type: string, format: uuid }
+        addedAt: { type: string, format: date-time }
+        checkedBy: { type: [string, 'null'], format: uuid }
+        checkedAt: { type: [string, 'null'], format: date-time }
+    ShoppingList:
+      type: object
+      required: [items, suggestions]
+      properties:
+        items: { type: array, description: Open items first, items: { $ref: '#/components/schemas/ShoppingItem' } }
+        suggestions: { type: array, description: Formerly bought items that are not on the list, items: { type: string } }
+    ShoppingItemCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        quantity: { type: [string, 'null'], maxLength: 40 }
+    ShoppingItemPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        quantity: { type: [string, 'null'], maxLength: 40 }
+        checked: { type: boolean }
     # <schemas>

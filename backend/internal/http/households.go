@@ -11,6 +11,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"roomies/internal/http/api"
+	"roomies/internal/realtime"
 	"roomies/internal/schedule"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
@@ -74,6 +75,7 @@ func (s *Server) UpdateHousehold(ctx context.Context, req api.UpdateHouseholdReq
 	if _, err := s.store.UpdateHousehold(ctx, db.UpdateHouseholdParams{ID: req.Hid, Name: name, Timezone: tz}); err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.HouseholdChanged, req.Hid)
 	h, err := s.household(ctx, req.Hid)
 	return api.UpdateHousehold200JSONResponse(h), err
 }
@@ -179,6 +181,7 @@ func (s *Server) UpdateMember(ctx context.Context, req api.UpdateMemberRequestOb
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.MemberChanged, req.Mid)
 	members, err := s.members(ctx, a)
 	if err != nil {
 		return nil, err
@@ -269,6 +272,7 @@ func (s *Server) AcceptInvite(ctx context.Context, req api.AcceptInviteRequestOb
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(hid, realtime.MemberChanged, hid)
 	h, err := s.household(ctx, hid)
 	return api.AcceptInvite201JSONResponse(h), err
 }
@@ -311,6 +315,7 @@ func (s *Server) PutCharacter(ctx context.Context, req api.PutCharacterRequestOb
 	if err := s.store.UpsertCharacter(ctx, db.UpsertCharacterParams{ID: store.NewID(), MembershipID: req.Mid, Config: raw}); err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.CharacterChanged, req.Mid)
 	return api.PutCharacter200JSONResponse(c), nil
 }
 

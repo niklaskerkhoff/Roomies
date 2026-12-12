@@ -12,6 +12,7 @@ import (
 	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
+	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/web"
 )
@@ -23,6 +24,7 @@ type Server struct {
 	cfg    config.Config
 	store  *store.Store
 	tokens auth.Tokens
+	hub    *realtime.Hub
 	now    func() time.Time
 }
 
@@ -32,12 +34,16 @@ var _ api.StrictServerInterface = (*Server)(nil)
 type Deps struct {
 	Config config.Config
 	Store  *store.Store
+	Hub    *realtime.Hub    // optional, to shut it down from outside
 	Now    func() time.Time // defaults to time.Now
 }
 
 // New creates the API server.
 func New(d Deps) *Server {
-	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), now: d.Now}
+	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, now: d.Now}
+	if s.hub == nil {
+		s.hub = &realtime.Hub{}
+	}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -52,6 +58,7 @@ func (s *Server) Handler() http.Handler {
 		ResponseErrorHandlerFunc: handleError,
 	})
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: handleRequestError})
+	mux.HandleFunc("GET /api/v1/ws", s.serveWS)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, errNotFound) })
 	mux.Handle("/", web.Handler(s.cfg.AssetDir))
 	return recoverPanics(logRequests(mux, securityHeaders(limitBody(s.csrf(s.authenticate(mux))))))

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"roomies/internal/http/api"
+	"roomies/internal/realtime"
 	"roomies/internal/schedule"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
@@ -50,6 +51,7 @@ func (s *Server) CreateAbsence(ctx context.Context, req api.CreateAbsenceRequest
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.AbsenceChanged, row.ID)
 	return api.CreateAbsence201JSONResponse(toAbsence(row)), nil
 }
 
@@ -71,6 +73,7 @@ func (s *Server) UpdateAbsence(ctx context.Context, req api.UpdateAbsenceRequest
 	if err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.AbsenceChanged, row.ID)
 	return api.UpdateAbsence200JSONResponse(toAbsence(row)), nil
 }
 
@@ -83,6 +86,7 @@ func (s *Server) DeleteAbsence(ctx context.Context, req api.DeleteAbsenceRequest
 	if err := s.store.DeleteAbsence(ctx, row.ID); err != nil {
 		return nil, err
 	}
+	s.hub.Publish(req.Hid, realtime.AbsenceChanged, row.ID)
 	return api.DeleteAbsence204Response{}, nil
 }
 
