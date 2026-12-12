@@ -3,7 +3,7 @@ import '@fontsource/pixelify-sans/latin-600.css'
 import './styles.css'
 import { CoreProvider, createApiClient, createQueryClient } from '@roomies/core'
 import { createI18n } from '@roomies/i18n'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -17,6 +17,8 @@ import { watchInstallPrompt } from './install'
 import { loadSprites } from './sprites/assets'
 
 registerSW({ immediate: true })
+// Only changes are detected automatically, not a start without a connection.
+onlineManager.setOnline(navigator.onLine)
 watchInstallPrompt()
 
 const i18n = createI18n((i) => i.use(initReactI18next))

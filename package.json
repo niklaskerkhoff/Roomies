@@ -6,10 +6,11 @@
   "scripts": {
     "test": "vitest run",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck && tsc -p e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.0",
     "@types/node": "^26.6.12",
     "eslint": "^10.16.0",
     "eslint-import-resolver-typescript": "^4.4.6",

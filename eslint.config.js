@@ -60,5 +60,5 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
     rules: { 'no-restricted-globals': ['error', { name: 'fetch', message: 'Use the hooks from @roomies/core.' }] },
   },
-  { files: ['tools/**/*.mjs', '*.config.*', 'apps/web/*.ts'], languageOptions: { globals: globals.node } },
+  { files: ['e2e/**/*.ts', 'tools/**/*.mjs', '*.config.*', 'apps/web/*.ts'], languageOptions: { globals: globals.node } },
 )
