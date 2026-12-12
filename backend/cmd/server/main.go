@@ -89,12 +89,8 @@ func serve(ctx context.Context, _ []string) error {
 	go maintenance.Run(ctx, st, httpapi.SessionIdleTimeout)
 
 	hub := &realtime.Hub{}
-	srv := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Hub: hub, Notify: notifications, Reset: reset}).Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-	}
+	handler := httpapi.New(httpapi.Deps{Config: cfg, Store: st, Hub: hub, Notify: notifications, Reset: reset}).Handler()
+	srv := httpapi.NewHTTPServer(cfg.ListenAddr, handler)
 	srv.RegisterOnShutdown(hub.Shutdown) // hijacked connections are not closed otherwise
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()

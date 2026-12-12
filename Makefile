@@ -8,7 +8,7 @@ TEST_DATABASE_URL ?= $(DEV_DATABASE_URL)
 
 COMPOSE_DEV := DB_PORT=$(DB_PORT) docker compose -f compose.dev.yaml
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
-GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@latest
+GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 # Own builder, so that the build cache can be removed without touching other projects.
 BUILDER := roomies
 IMAGE := roomies:latest
@@ -17,7 +17,7 @@ DEV_ENV := APP_ENV=development LISTEN_ADDR=127.0.0.1:$(BACKEND_PORT) APP_BASE_UR
 
 .DEFAULT_GOAL := help
 .PHONY: help need-go need-pnpm deps db dev down gen check-gen test test-go test-web e2e lint fmt audit \
-	migrate-new seed vapid sprites builder build docker-clean
+	migrate-new seed vapid sprites builder build check-image docker-clean
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{split($$1, t, ":"); printf "  %-14s %s\n", t[1], $$2}'
@@ -65,6 +65,10 @@ lint: need-go deps ## go vet, golangci-lint, eslint, tsc
 	@cd backend && ! go list -deps ./cmd/server | grep internal/seed || { echo "the demo data must not be part of the production binary"; exit 1; }
 	pnpm lint && pnpm typecheck
 
+audit: need-go deps ## Look for known vulnerabilities in the dependencies
+	cd backend && $(GOVULNCHECK) ./...
+	pnpm audit --prod --audit-level=high
+
 fmt: need-go ## Format Go code
 	cd backend && gofmt -w .
 
@@ -87,7 +91,12 @@ builder:
 build: builder ## Build the production image for this machine's architecture
 	docker buildx build --builder $(BUILDER) --load -t $(IMAGE) -f docker/Dockerfile .
 
-e2e: deps build ## Playwright smoke tests against the production image
+# Secrets must never be baked into the image.
+check-image: ## Fail if the image contains environment variables that are not expected
+	@unknown=$$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $(IMAGE) | cut -d= -f1 | grep -vxE 'PATH|SSL_CERT_FILE|'); \
+	test -z "$$unknown" || { echo "unexpected variables in the image:" $$unknown; exit 1; }
+
+e2e: deps build check-image ## Playwright smoke tests against the production image
 	docker compose -f compose.e2e.yaml up --exit-code-from e2e --abort-on-container-exit; \
 	status=$$?; docker compose -f compose.e2e.yaml down -v; exit $$status
 

@@ -2,6 +2,7 @@ import {
   characterPose, frameAt, layoutScene, particlePose, TILE_HEIGHT, TILE_WIDTH, tileAt, WALL,
   type SceneCharacter, type SceneLayout, type SceneModel, type SceneRenderer, type SceneTile,
 } from '@roomies/scene'
+import 'pixi.js/unsafe-eval' // despite its name: replaces the parts that need eval, see the CSP
 import { Application, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js'
 import { loadSheet, spriteManifest } from '../sprites/assets'
 

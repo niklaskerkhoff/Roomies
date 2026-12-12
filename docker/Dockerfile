@@ -15,7 +15,7 @@ COPY . .
 RUN pnpm --filter @roomies/web build
 
 # 2. Server with the embedded PWA
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS server
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS server
 WORKDIR /src
 COPY backend/ ./
 COPY --from=web /app/apps/web/dist ./internal/web/dist

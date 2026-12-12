@@ -87,7 +87,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/ws", s.serveWS)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, errNotFound) })
 	mux.Handle("/", web.Handler(s.cfg.AssetDir))
-	return recoverPanics(logRequests(mux, securityHeaders(limitBody(s.withClient(s.csrf(s.authenticate(mux)))))))
+	return recoverPanics(logRequests(mux, s.securityHeaders(limitBody(s.withClient(s.csrf(s.authenticate(mux)))))))
 }
 
 // GetHealth implements GET /healthz.
@@ -96,7 +96,7 @@ func (s *Server) GetHealth(ctx context.Context, _ api.GetHealthRequestObject) (a
 	defer cancel()
 	if _, err := s.store.Ping(ctx); err != nil {
 		slog.WarnContext(ctx, "health check failed", "err", err)
-		return nil, newProblem(http.StatusServiceUnavailable, "database_unavailable")
+		return nil, newProblem(http.StatusServiceUnavailable, "unavailable")
 	}
 	return api.GetHealth200JSONResponse{Status: "ok"}, nil
 }
@@ -111,20 +111,6 @@ func limitBody(next http.Handler) http.Handler {
 // audit records a security relevant event of the current request.
 func (s *Server) audit(ctx context.Context, q *db.Queries, action audit.Action, user uuid.UUID, details map[string]any) error {
 	return audit.Log(ctx, q, s.now(), audit.Entry{Action: action, UserID: user, IP: client(ctx).ip, Details: details})
-}
-
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
-		// Invite links carry a secret in the path.
-		h.Set("Referrer-Policy", "no-referrer")
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			h.Set("Cache-Control", "no-store")
-		}
-		next.ServeHTTP(w, r)
-	})
 }
 
 type statusRecorder struct {

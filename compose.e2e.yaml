@@ -10,7 +10,7 @@ services:
     environment:
       APP_BASE_URL: http://localhost:8080
       DATABASE_URL: postgres://roomies:roomies@db:5432/roomies?sslmode=disable
-      SESSION_SECRET: e2e-only-secret
+      SESSION_SECRET: e2e-only-secret-that-is-long-enough
 
   db:
     image: postgres:17-alpine

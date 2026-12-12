@@ -37,6 +37,9 @@ const (
 	ResetByEmail       = "email"
 )
 
+// minSecretBytes also rules out the example values of this repository.
+const minSecretBytes = 32
+
 // Production reports whether the server runs in production mode.
 func (c Config) Production() bool { return c.Env == "production" }
 
@@ -53,13 +56,29 @@ func load(getenv func(string) string) (Config, error) {
 		}
 		return fallback
 	}
+	var errs []error
+	// secret reads NAME, or the file in NAME_FILE (Docker secrets).
+	secret := func(key string) string {
+		value, file := get(key, ""), get(key+"_FILE", "")
+		if file == "" {
+			return value
+		}
+		if value != "" {
+			errs = append(errs, fmt.Errorf("set either %s or %s_FILE", key, key))
+		}
+		content, err := os.ReadFile(file)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s_FILE: %w", key, err))
+		}
+		return strings.TrimSpace(string(content))
+	}
 	c := Config{
 		Env:             get("APP_ENV", "production"),
 		ListenAddr:      get("LISTEN_ADDR", ":8080"),
-		DatabaseURL:     get("DATABASE_URL", ""),
-		SessionSecret:   get("SESSION_SECRET", ""),
+		DatabaseURL:     secret("DATABASE_URL"),
+		SessionSecret:   secret("SESSION_SECRET"),
 		VAPIDPublicKey:  get("VAPID_PUBLIC_KEY", ""),
-		VAPIDPrivateKey: get("VAPID_PRIVATE_KEY", ""),
+		VAPIDPrivateKey: secret("VAPID_PRIVATE_KEY"),
 		VAPIDSubject:    get("VAPID_SUBJECT", ""),
 		AssetDir:        get("ASSET_DIR", ""),
 
@@ -67,22 +86,20 @@ func load(getenv func(string) string) (Config, error) {
 		PasswordResetDelivery: get("PASSWORD_RESET_DELIVERY", ResetByAdmin),
 	}
 
-	var errs []error
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
 	}
-	if c.SessionSecret == "" {
+	switch {
+	case c.SessionSecret == "":
 		errs = append(errs, errors.New("SESSION_SECRET is required"))
+	case c.Production() && len(c.SessionSecret) < minSecretBytes:
+		errs = append(errs, fmt.Errorf("SESSION_SECRET must be random and have at least %d characters, generate it with: openssl rand -hex 32", minSecretBytes))
 	}
 	base, err := url.Parse(get("APP_BASE_URL", "http://localhost:8080"))
 	if err != nil || base.Host == "" || (base.Scheme != "http" && base.Scheme != "https") {
 		errs = append(errs, fmt.Errorf("APP_BASE_URL must be an absolute http(s) URL"))
 	}
 	c.BaseURL = base
-	// The example value is public, so it must never protect a real deployment.
-	if c.Production() && base != nil && base.Scheme == "https" && c.SessionSecret == "change-me" {
-		errs = append(errs, errors.New("SESSION_SECRET still has the example value"))
-	}
 	if c.RegistrationMode != RegistrationOpen && c.RegistrationMode != RegistrationInvite {
 		errs = append(errs, fmt.Errorf("REGISTRATION_MODE must be %s or %s", RegistrationOpen, RegistrationInvite))
 	}
