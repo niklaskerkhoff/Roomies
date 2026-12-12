@@ -1,0 +1,13 @@
+:root {
+  --bg: #3c3a5c;
+  --paper: #fff4dc;
+  --ink: #3b2a3a;
+  color-scheme: light;
+  font-family: 'Pixelify Sans', ui-monospace, monospace;
+  font-size: 18px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--paper); min-height: 100dvh; }
+img, canvas { image-rendering: pixelated; }
+.splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 0.5rem; text-align: center; }
+.splash h1, .splash p { margin: 0; }
