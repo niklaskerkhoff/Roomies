@@ -379,8 +379,9 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 
 const getValidInvite = `-- name: GetValidInvite :one
 SELECT i.household_id, h.name AS household_name
-FROM invites i JOIN households h ON h.id = i.household_id
-WHERE i.token_hash = $1 AND i.expires_at > $2 AND i.uses < i.max_uses
+FROM invites i JOIN households h ON h.id = i.household_id JOIN memberships m ON m.id = i.created_by
+WHERE i.token_hash = $1 AND i.expires_at > $2 AND i.uses < i.max_uses AND m.role = 'admin'
+  AND (m.left_at IS NULL OR m.left_at > ($2::timestamptz AT TIME ZONE h.timezone)::date)
 `
 
 type GetValidInviteParams struct {
@@ -393,6 +394,7 @@ type GetValidInviteRow struct {
 	HouseholdName string
 }
 
+// Invites end together with the rights of the admin who created them.
 func (q *Queries) GetValidInvite(ctx context.Context, arg GetValidInviteParams) (GetValidInviteRow, error) {
 	row := q.db.QueryRow(ctx, getValidInvite, arg.TokenHash, arg.Now)
 	var i GetValidInviteRow
@@ -764,9 +766,12 @@ func (q *Queries) UpsertCharacter(ctx context.Context, arg UpsertCharacterParams
 }
 
 const useInvite = `-- name: UseInvite :one
-UPDATE invites SET uses = uses + 1
-WHERE token_hash = $1 AND expires_at > $2 AND uses < max_uses
-RETURNING household_id
+UPDATE invites i SET uses = i.uses + 1
+FROM households h, memberships m
+WHERE i.token_hash = $1 AND i.expires_at > $2 AND i.uses < i.max_uses
+  AND h.id = i.household_id AND m.id = i.created_by AND m.role = 'admin'
+  AND (m.left_at IS NULL OR m.left_at > ($2::timestamptz AT TIME ZONE h.timezone)::date)
+RETURNING i.household_id
 `
 
 type UseInviteParams struct {

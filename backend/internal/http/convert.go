@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/oapi-codegen/nullable"
@@ -58,6 +59,9 @@ func cleanText(field, value string, maxLen int) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" || utf8.RuneCountInString(value) > maxLen {
 		return "", invalid(fmt.Sprintf("%s must have 1 to %d characters", field, maxLen))
+	}
+	if strings.ContainsFunc(value, unicode.IsControl) {
+		return "", invalid(field + " must not contain control characters")
 	}
 	return value, nil
 }

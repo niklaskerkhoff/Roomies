@@ -68,6 +68,12 @@ func NewID() uuid.UUID { return uuid.Must(uuid.NewV7()) }
 // IsNotFound reports whether err means that a query returned no row.
 func IsNotFound(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 
+// IsInvalidText reports whether err is about text that Postgres cannot store, like a NUL byte.
+func IsInvalidText(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "22021"
+}
+
 // IsUniqueViolation reports whether err is a violated unique constraint.
 func IsUniqueViolation(err error) bool {
 	var pg *pgconn.PgError

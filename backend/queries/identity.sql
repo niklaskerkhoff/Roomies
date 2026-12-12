@@ -116,14 +116,19 @@ INSERT INTO invites (id, household_id, token_hash, created_by, expires_at, max_u
 VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: GetValidInvite :one
+-- Invites end together with the rights of the admin who created them.
 SELECT i.household_id, h.name AS household_name
-FROM invites i JOIN households h ON h.id = i.household_id
-WHERE i.token_hash = $1 AND i.expires_at > sqlc.arg(now) AND i.uses < i.max_uses;
+FROM invites i JOIN households h ON h.id = i.household_id JOIN memberships m ON m.id = i.created_by
+WHERE i.token_hash = $1 AND i.expires_at > sqlc.arg(now) AND i.uses < i.max_uses AND m.role = 'admin'
+  AND (m.left_at IS NULL OR m.left_at > (sqlc.arg(now)::timestamptz AT TIME ZONE h.timezone)::date);
 
 -- name: UseInvite :one
-UPDATE invites SET uses = uses + 1
-WHERE token_hash = $1 AND expires_at > sqlc.arg(now) AND uses < max_uses
-RETURNING household_id;
+UPDATE invites i SET uses = i.uses + 1
+FROM households h, memberships m
+WHERE i.token_hash = $1 AND i.expires_at > sqlc.arg(now) AND i.uses < i.max_uses
+  AND h.id = i.household_id AND m.id = i.created_by AND m.role = 'admin'
+  AND (m.left_at IS NULL OR m.left_at > (sqlc.arg(now)::timestamptz AT TIME ZONE h.timezone)::date)
+RETURNING i.household_id;
 
 -- name: GetCharacter :one
 SELECT c.config FROM characters c JOIN memberships m ON m.id = c.membership_id

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"roomies/internal/http/api"
+	"roomies/internal/store"
 )
 
 // problem is an error that is rendered as RFC 9457 problem details.
@@ -56,7 +57,9 @@ func writeProblem(w http.ResponseWriter, p *problem) {
 // handleError renders errors returned by handlers. Unknown errors are logged and hidden.
 func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	var p *problem
-	if !errors.As(err, &p) {
+	if store.IsInvalidText(err) {
+		p = invalid("the request contains invalid characters")
+	} else if !errors.As(err, &p) {
 		// The route instead of the path, which may contain a secret token.
 		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "route", r.Pattern, "err", err)
 		p = newProblem(http.StatusInternalServerError, "internal")
