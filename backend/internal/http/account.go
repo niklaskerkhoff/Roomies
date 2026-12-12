@@ -20,15 +20,15 @@ import (
 	"roomies/internal/store/db"
 )
 
-// reauthenticate checks the password of a signed-in user before a sensitive change.
-func (s *Server) reauthenticate(user db.User, password string) error {
-	if ok, err := auth.VerifyPassword(user.PasswordHash, password); err != nil {
-		return err
-	} else if !ok {
+// reauthenticate checks the password of a signed-in user before a sensitive change. Wrong
+// ones count like failed logins, so that a stolen session does not help to guess it.
+func (s *Server) reauthenticate(ctx context.Context, user db.User, password string) error {
+	ok, err := s.tryPassword(ctx, user.Email, user, password)
+	if err == nil && !ok {
 		// Not 401: the session itself is still fine.
 		return newProblem(http.StatusForbidden, "wrong_password")
 	}
-	return nil
+	return err
 }
 
 // checkPassword applies the password policy.
@@ -46,7 +46,7 @@ func (s *Server) ChangePassword(ctx context.Context, req api.ChangePasswordReque
 	if err != nil {
 		return nil, err
 	}
-	if err := s.reauthenticate(sess.user, req.Body.CurrentPassword); err != nil {
+	if err := s.reauthenticate(ctx, sess.user, req.Body.CurrentPassword); err != nil {
 		return nil, err
 	}
 	if err := checkPassword(req.Body.NewPassword, sess.user.Email, sess.user.DisplayName); err != nil {
@@ -83,7 +83,7 @@ func (s *Server) ChangeEmail(ctx context.Context, req api.ChangeEmailRequestObje
 	if err != nil {
 		return nil, err
 	}
-	if err := s.reauthenticate(sess.user, req.Body.CurrentPassword); err != nil {
+	if err := s.reauthenticate(ctx, sess.user, req.Body.CurrentPassword); err != nil {
 		return nil, err
 	}
 	email, err := cleanEmail(req.Body.Email)
@@ -114,7 +114,7 @@ func (s *Server) DeleteAccount(ctx context.Context, req api.DeleteAccountRequest
 	if err != nil {
 		return nil, err
 	}
-	if err := s.reauthenticate(sess.user, req.Body.CurrentPassword); err != nil {
+	if err := s.reauthenticate(ctx, sess.user, req.Body.CurrentPassword); err != nil {
 		return nil, err
 	}
 	var households []uuid.UUID

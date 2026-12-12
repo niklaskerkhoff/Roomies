@@ -36,6 +36,7 @@ func CleanUp(ctx context.Context, st *store.Store, idleTimeout time.Duration, no
 	return errors.Join(
 		st.DeleteExpiredSessions(ctx, db.DeleteExpiredSessionsParams{Now: now, IdleSince: now.Add(-idleTimeout)}),
 		st.DeleteExpiredResetTokens(ctx, now),
+		st.DeleteExpiredRateLimits(ctx, now),
 		st.DeleteOldAuditEntries(ctx, now.Add(-audit.Retention)),
 	)
 }

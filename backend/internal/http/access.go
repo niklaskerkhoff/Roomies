@@ -89,12 +89,20 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 					}
 				}
 				ctx := context.WithValue(r.Context(), sessionKey{}, session{id: row.Session.ID, kind: api.Transport(kind), user: row.User})
+				if err := s.limitRequest(ctx); err != nil {
+					handleError(w, r, err)
+					return
+				}
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			case !store.IsNotFound(err):
 				handleError(w, r, fmt.Errorf("load session: %w", err))
 				return
 			}
+		}
+		if err := s.limitRequest(r.Context()); err != nil {
+			handleError(w, r, err)
+			return
 		}
 		if !isPublic(r) {
 			writeProblem(w, errUnauthenticated)

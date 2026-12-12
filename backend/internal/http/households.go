@@ -12,6 +12,7 @@ import (
 
 	"roomies/internal/audit"
 	"roomies/internal/http/api"
+	"roomies/internal/ratelimit"
 	"roomies/internal/realtime"
 	"roomies/internal/schedule"
 	"roomies/internal/store"
@@ -235,6 +236,9 @@ var errInviteInvalid = newProblem(http.StatusNotFound, "invite_invalid")
 
 // GetInvite implements GET /invites/{token}.
 func (s *Server) GetInvite(ctx context.Context, req api.GetInviteRequestObject) (api.GetInviteResponseObject, error) {
+	if err := s.limitIP(ctx, ratelimit.InviteLookups); err != nil {
+		return nil, err
+	}
 	row, err := s.store.GetValidInvite(ctx, db.GetValidInviteParams{TokenHash: s.tokens.Hash(req.Token), Now: s.now()})
 	if store.IsNotFound(err) {
 		return nil, errInviteInvalid
@@ -248,6 +252,9 @@ func (s *Server) GetInvite(ctx context.Context, req api.GetInviteRequestObject) 
 func (s *Server) AcceptInvite(ctx context.Context, req api.AcceptInviteRequestObject) (api.AcceptInviteResponseObject, error) {
 	sess, err := currentSession(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.limitIP(ctx, ratelimit.InviteAccepts); err != nil {
 		return nil, err
 	}
 	var hid uuid.UUID

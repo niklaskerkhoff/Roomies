@@ -15,6 +15,15 @@ it('explains how to get a reset link while there is no mail', async () => {
   expect(await screen.findByText(/Wende dich an die Person, die Roomies für euch betreibt/)).toBeTruthy()
 })
 
+it('tells how long to wait after too many attempts', async () => {
+  const locked = new Problem(429, 'rate_limited', { 'Retry-After': '230' })
+  renderApp(<App />, { path: '/login', routes: { ...config('open'), 'POST /auth/login': locked } })
+  await userEvent.type(await screen.findByLabelText('E-Mail'), 'anna@example.com')
+  await userEvent.type(screen.getByLabelText('Passwort'), 'falsch')
+  await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('Zu viele Versuche. Bitte warte 4 Minuten.')
+})
+
 it('asks for the address once links are sent by mail', async () => {
   const { requests } = renderApp(<App />, { path: '/forgot', routes: { ...config('open', 'email'), 'POST /auth/password-reset/request': {} } })
   await userEvent.type(await screen.findByLabelText('E-Mail'), 'anna@example.com')

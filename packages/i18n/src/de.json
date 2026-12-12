@@ -151,6 +151,8 @@
     "password_too_personal": "Das Passwort darf weder deinen Namen noch deine E-Mail enthalten.",
     "wrong_password": "Das aktuelle Passwort stimmt nicht.",
     "invalid_credentials": "E-Mail oder Passwort ist falsch.",
+    "rate_limited_one": "Zu viele Versuche. Bitte warte eine Minute.",
+    "rate_limited_other": "Zu viele Versuche. Bitte warte {{count}} Minuten.",
     "email_taken": "Für diese E-Mail gibt es schon ein Konto.",
     "invite_invalid": "Dieser Einladungslink ist ungültig oder abgelaufen.",
     "registration_closed": "Neue Konten gibt es hier nur mit einem Einladungslink.",

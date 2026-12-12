@@ -34,6 +34,8 @@ func TestLoad(t *testing.T) {
 		{"unknown registration mode", with("REGISTRATION_MODE", "closed"), true, false},
 		{"reset links by the operator", with("PASSWORD_RESET_DELIVERY", "admin"), false, false},
 		{"reset links by mail do not exist yet", with("PASSWORD_RESET_DELIVERY", "email"), true, false},
+		{"trusted proxies", with("TRUSTED_PROXIES", "172.16.0.0/12, 10.0.0.1,fd00::/8"), false, false},
+		{"broken trusted proxies", with("TRUSTED_PROXIES", "proxy"), true, false},
 		{"half a vapid pair", with("VAPID_PUBLIC_KEY", "abc"), true, false},
 	}
 	for _, tt := range tests {

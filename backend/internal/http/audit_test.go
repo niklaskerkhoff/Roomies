@@ -55,7 +55,7 @@ func TestAuditLog(t *testing.T) {
 	if err := f.store.Pool().QueryRow(t.Context(), "SELECT string_agg(details::text || host(ip), ' ') FROM audit_log").Scan(&all); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(all, "192.0.2.1") { // the address httptest uses
+	if !strings.Contains(all, "198.18.0.1") {
 		t.Error("the client address is missing")
 	}
 	for _, secret := range []string{"@", testPassword, "stuhl", "Anna", "Ben"} {

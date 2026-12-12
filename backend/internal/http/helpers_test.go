@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -37,10 +38,12 @@ const (
 type env struct {
 	t      *testing.T
 	store  *store.Store
+	server *httpapi.Server
 	h      http.Handler
 	now    time.Time
 	inbox  *inbox
 	notify *notify.Service
+	ips    int
 }
 
 func newEnv(t *testing.T) *env { return newEnvWith(t, func(*httpapi.Deps) {}) }
@@ -62,7 +65,8 @@ func newEnvWith(t *testing.T, change func(d *httpapi.Deps)) *env {
 		PingInterval: 50 * time.Millisecond,
 	}
 	change(&deps)
-	e.h = httpapi.New(deps).Handler()
+	e.server = httpapi.New(deps)
+	e.h = e.server.Handler()
 	return e
 }
 
@@ -76,17 +80,24 @@ func (e *env) advanceDays(n int) { e.now = e.now.AddDate(0, 0, n) }
 type client struct {
 	e     *env
 	token string
+	ip    string
 }
 
-func (e *env) anonymous() client { return client{e: e} }
+// anonymous returns a client with an address of its own, so that tests do not run into limits.
+func (e *env) anonymous() client {
+	e.ips++
+	return client{e: e, ip: fmt.Sprintf("198.18.%d.%d", e.ips/256, e.ips%256)}
+}
 
 func (e *env) register(name string) client {
 	e.t.Helper()
 	var s api.Session
-	e.anonymous().do("POST", "/auth/register", map[string]any{
+	c := e.anonymous()
+	c.do("POST", "/auth/register", map[string]any{
 		"email": strings.ToLower(name) + "@example.com", "password": testPassword, "displayName": name, "transport": "bearer",
 	}, 201, &s)
-	return client{e: e, token: s.Token.MustGet()}
+	c.token = s.Token.MustGet()
+	return c
 }
 
 // send sends a request to /api/v1.
@@ -99,6 +110,7 @@ func (c client) send(method, path string, body any) *httptest.ResponseRecorder {
 		}
 	}
 	req := httptest.NewRequest(method, "https://wg.example.com/api/v1"+path, &buf)
+	req.RemoteAddr = c.ip + ":1234"
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -177,6 +189,8 @@ func (f *flat) join(name string) client {
 func (e *env) login(email, password string) client {
 	e.t.Helper()
 	var s api.Session
-	e.anonymous().do("POST", "/auth/login", obj{"email": email, "password": password, "transport": "bearer"}, 200, &s)
-	return client{e: e, token: s.Token.MustGet()}
+	c := e.anonymous()
+	c.do("POST", "/auth/login", obj{"email": email, "password": password, "transport": "bearer"}, 200, &s)
+	c.token = s.Token.MustGet()
+	return c
 }

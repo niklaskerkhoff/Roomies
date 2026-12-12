@@ -6,12 +6,15 @@ type Problem = components['schemas']['Problem']
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  /** Seconds until the request may be sent again, if the server limits it. */
+  readonly retryAfter?: number
 
-  constructor(status: number, code: string, detail?: string) {
+  constructor(status: number, code: string, detail?: string, retryAfter?: number) {
     super(detail ?? code)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.retryAfter = retryAfter
   }
 }
 
@@ -24,7 +27,7 @@ function isProblem(value: unknown): value is Problem {
  * A rejected fetch (no connection) becomes an ApiError with code `network`.
  */
 export async function unwrap<T>(
-  call: Promise<{ data?: T; error?: unknown; response: { ok: boolean; status: number } }>,
+  call: Promise<{ data?: T; error?: unknown; response: { ok: boolean; status: number; headers: { get(name: string): string | null } } }>,
 ): Promise<T> {
   let result
   try {
@@ -34,6 +37,7 @@ export async function unwrap<T>(
   }
   const { data, error, response } = result
   if (response.ok) return data as T
-  if (isProblem(error)) throw new ApiError(response.status, error.code, error.detail)
+  const retryAfter = Number(response.headers.get('Retry-After')) || undefined
+  if (isProblem(error)) throw new ApiError(response.status, error.code, error.detail, retryAfter)
   throw new ApiError(response.status, response.status >= 500 ? 'unavailable' : 'unknown')
 }

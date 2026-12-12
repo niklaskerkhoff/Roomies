@@ -13,6 +13,7 @@ import (
 	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
+	"roomies/internal/ratelimit"
 	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
@@ -29,6 +30,9 @@ func (s *Server) Register(ctx context.Context, req api.RegisterRequestObject) (a
 		return nil, err
 	}
 	if err := checkPassword(req.Body.Password, email, name); err != nil {
+		return nil, err
+	}
+	if err := s.limitIP(ctx, ratelimit.Registrations); err != nil {
 		return nil, err
 	}
 	hash := auth.HashPassword(req.Body.Password)
@@ -78,26 +82,25 @@ func (s *Server) mayRegister(ctx context.Context, q *db.Queries, inviteToken str
 	return err
 }
 
-// Login implements POST /auth/login.
+// Login implements POST /auth/login. Answers and timing are the same for unknown addresses.
 func (s *Server) Login(ctx context.Context, req api.LoginRequestObject) (api.LoginResponseObject, error) {
-	wrong := newProblem(http.StatusUnauthorized, "invalid_credentials")
-	user, err := s.store.GetUserByEmail(ctx, account.NormalizeEmail(req.Body.Email))
-	if store.IsNotFound(err) {
-		auth.VerifyNothing(req.Body.Password)
-		if err := s.audit(ctx, s.store.Queries, audit.LoginFailed, uuid.Nil, nil); err != nil {
-			return nil, err
-		}
-		return nil, wrong
-	} else if err != nil {
+	if err := s.limitIP(ctx, ratelimit.FailedLoginsPerIP); err != nil {
 		return nil, err
 	}
-	if ok, err := auth.VerifyPassword(user.PasswordHash, req.Body.Password); err != nil {
+	email := account.NormalizeEmail(req.Body.Email)
+	user, err := s.store.GetUserByEmail(ctx, email)
+	if err != nil && !store.IsNotFound(err) {
 		return nil, err
-	} else if !ok {
-		if err := s.audit(ctx, s.store.Queries, audit.LoginFailed, user.ID, nil); err != nil {
-			return nil, err
-		}
-		return nil, wrong
+	}
+	ok, err := s.tryPassword(ctx, email, user, req.Body.Password)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, newProblem(http.StatusUnauthorized, "invalid_credentials")
+	}
+	if err := s.limiter.Forgive(ctx, ratelimit.FailedLoginsPerIP, ratelimit.IPKey(client(ctx).ip)); err != nil {
+		return nil, err
 	}
 	var res api.SessionStartedJSONResponse
 	err = s.store.InTx(ctx, func(q *db.Queries) error {
@@ -111,6 +114,26 @@ func (s *Server) Login(ctx context.Context, req api.LoginRequestObject) (api.Log
 		return nil, err
 	}
 	return api.Login200JSONResponse{SessionStartedJSONResponse: res}, nil
+}
+
+// tryPassword checks a password and locks the account after too many wrong ones. The zero
+// user stands for an unknown address.
+func (s *Server) tryPassword(ctx context.Context, email string, user db.User, password string) (bool, error) {
+	locks, err := s.limiter.TryPassword(ctx, email)
+	if err != nil {
+		return false, rateLimited(err)
+	}
+	if user.ID == uuid.Nil {
+		auth.VerifyNothing(password)
+	} else if ok, err := auth.VerifyPassword(user.PasswordHash, password); err != nil {
+		return false, err
+	} else if ok {
+		return true, s.limiter.PasswordOK(ctx, email)
+	}
+	if err := s.audit(ctx, s.store.Queries, audit.LoginFailed, user.ID, nil); err != nil || !locks {
+		return false, err
+	}
+	return false, s.audit(ctx, s.store.Queries, audit.AccountLocked, user.ID, nil)
 }
 
 // Logout implements POST /auth/logout.

@@ -99,8 +99,9 @@ export function Checkbox({ label, ...props }: InputHTMLAttributes<HTMLInputEleme
 export function ErrorNote({ error }: { error: unknown }) {
   const { t } = useTranslation()
   if (!error) return null
-  const code = error instanceof ApiError ? error.code : 'unknown'
-  return <p className="error-note" role="alert">{t([`errors.${code}`, 'errors.unknown'])}</p>
+  const { code, retryAfter = 60 } = error instanceof ApiError ? error : { code: 'unknown' }
+  // The count is only used by `rate_limited`.
+  return <p className="error-note" role="alert">{t([`errors.${code}`, 'errors.unknown'], { count: Math.ceil(retryAfter / 60) })}</p>
 }
 
 export function Loading() {

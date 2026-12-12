@@ -115,6 +115,13 @@ type PushSubscription struct {
 	SessionID *uuid.UUID
 }
 
+type RateLimit struct {
+	Key         string
+	Count       int32
+	ExpiresAt   time.Time
+	LockedUntil *time.Time
+}
+
 type Room struct {
 	ID          uuid.UUID
 	HouseholdID uuid.UUID

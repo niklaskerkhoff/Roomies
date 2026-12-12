@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -23,6 +24,9 @@ type Config struct {
 
 	RegistrationMode      string // RegistrationOpen or RegistrationInvite
 	PasswordResetDelivery string // ResetByAdmin, later also ResetByEmail
+
+	// TrustedProxies are the networks whose X-Forwarded-For header is believed.
+	TrustedProxies []netip.Prefix
 }
 
 // Values of REGISTRATION_MODE and PASSWORD_RESET_DELIVERY.
@@ -90,8 +94,32 @@ func load(getenv func(string) string) (Config, error) {
 	default:
 		errs = append(errs, fmt.Errorf("PASSWORD_RESET_DELIVERY must be %s", ResetByAdmin))
 	}
+	if c.TrustedProxies, err = parsePrefixes(get("TRUSTED_PROXIES", "")); err != nil {
+		errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %w", err))
+	}
 	if (c.VAPIDPublicKey == "") != (c.VAPIDPrivateKey == "") {
 		errs = append(errs, errors.New("VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must be set together"))
 	}
 	return c, errors.Join(errs...)
+}
+
+// parsePrefixes parses a comma-separated list of networks or single addresses.
+func parsePrefixes(list string) ([]netip.Prefix, error) {
+	var prefixes []netip.Prefix
+	for v := range strings.SplitSeq(list, ",") {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		if ip, err := netip.ParseAddr(v); err == nil {
+			prefixes = append(prefixes, netip.PrefixFrom(ip, ip.BitLen()))
+			continue
+		}
+		p, err := netip.ParsePrefix(v)
+		if err != nil {
+			return nil, err
+		}
+		prefixes = append(prefixes, p)
+	}
+	return prefixes, nil
 }

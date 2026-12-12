@@ -60,12 +60,14 @@ docker compose up -d --build # or with a published image, see "Deployment"
 | `SESSION_SECRET` | Required. Generate it with `openssl rand -hex 32`. Changing it logs everybody out |
 | `APP_BASE_URL` | Public URL, e.g. `https://wg.example.com`. Must match exactly, it is used to reject foreign origins |
 | `APP_PORT` | Port on `127.0.0.1` for the reverse proxy, default 8080 |
+| `TRUSTED_PROXIES` | Networks of reverse proxies, e.g. `172.16.0.0/12` for a proxy on the Docker host. Without it all users share the address of the proxy and thus the limits for logins and registrations |
+| `REGISTRATION_MODE` | `open` (default) or `invite`: new accounts only with an invite link, plus the very first user |
 | `VAPID_*` | Keys for push notifications from `make vapid`. Without them push is switched off. New keys invalidate all existing subscriptions |
 | `ASSET_DIR` | Optional folder with another asset pack |
 
 Migrations run on start. TLS and the reverse proxy are not part of this project; the proxy must
-forward WebSocket upgrades on `/api/v1/ws`. Login attempts are not limited by the app, so a rate
-limit for `/api/v1/auth/` in the proxy is a good idea.
+forward WebSocket upgrades on `/api/v1/ws`. The app limits logins, registrations and requests
+itself; all values are in `backend/internal/ratelimit/ratelimit.go`.
 
 ### Deployment
 

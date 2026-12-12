@@ -5,9 +5,9 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"net/netip"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,6 +18,7 @@ import (
 	"roomies/internal/config"
 	"roomies/internal/http/api"
 	"roomies/internal/notify"
+	"roomies/internal/ratelimit"
 	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
@@ -36,6 +37,9 @@ type Server struct {
 	reset  account.ResetDelivery
 	now    func() time.Time
 	ping   time.Duration
+
+	limiter   *ratelimit.Limiter
+	warnProxy sync.Once
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
@@ -68,6 +72,7 @@ func New(d Deps) *Server {
 	if s.now == nil {
 		s.now = time.Now
 	}
+	s.limiter = ratelimit.New(s.store, s.tokens, s.now)
 	return s
 }
 
@@ -82,7 +87,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/ws", s.serveWS)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, errNotFound) })
 	mux.Handle("/", web.Handler(s.cfg.AssetDir))
-	return recoverPanics(logRequests(mux, securityHeaders(limitBody(withClient(s.csrf(s.authenticate(mux)))))))
+	return recoverPanics(logRequests(mux, securityHeaders(limitBody(s.withClient(s.csrf(s.authenticate(mux)))))))
 }
 
 // GetHealth implements GET /healthz.
@@ -103,37 +108,9 @@ func limitBody(next http.Handler) http.Handler {
 	})
 }
 
-// clientInfo describes where a request comes from.
-type clientInfo struct {
-	ip        netip.Addr
-	userAgent string // shortened
-}
-
-type clientKey struct{}
-
-func withClient(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), clientKey{}, clientInfo{ip: peerIP(r), userAgent: shortUserAgent(r.UserAgent())})
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
-}
-
-func peerIP(r *http.Request) netip.Addr {
-	addr, err := netip.ParseAddrPort(r.RemoteAddr)
-	if err != nil {
-		return netip.Addr{}
-	}
-	return addr.Addr().Unmap()
-}
-
 // audit records a security relevant event of the current request.
 func (s *Server) audit(ctx context.Context, q *db.Queries, action audit.Action, user uuid.UUID, details map[string]any) error {
 	return audit.Log(ctx, q, s.now(), audit.Entry{Action: action, UserID: user, IP: client(ctx).ip, Details: details})
-}
-
-func client(ctx context.Context) clientInfo {
-	c, _ := ctx.Value(clientKey{}).(clientInfo)
-	return c
 }
 
 func securityHeaders(next http.Handler) http.Handler {

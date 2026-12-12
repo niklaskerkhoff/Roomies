@@ -19,6 +19,9 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       DATABASE_URL: ${DATABASE_URL:-postgres://roomies:roomies@db:5432/roomies?sslmode=disable}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-open}
+      PASSWORD_RESET_DELIVERY: ${PASSWORD_RESET_DELIVERY:-admin}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}

@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
+	"time"
 
 	"roomies/internal/http/api"
 )
@@ -14,6 +17,8 @@ type problem struct {
 	status int
 	code   string
 	detail string
+	// retryAfter is when a refused request may be sent again.
+	retryAfter time.Duration
 }
 
 func (p *problem) Error() string { return p.code }
@@ -40,6 +45,9 @@ func writeProblem(w http.ResponseWriter, p *problem) {
 	if p.detail != "" {
 		body.Detail = &p.detail
 	}
+	if p.retryAfter > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(p.retryAfter.Seconds()))))
+	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(p.status)
 	_ = json.NewEncoder(w).Encode(body)
@@ -49,7 +57,8 @@ func writeProblem(w http.ResponseWriter, p *problem) {
 func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	var p *problem
 	if !errors.As(err, &p) {
-		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
+		// The route instead of the path, which may contain a secret token.
+		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "route", r.Pattern, "err", err)
 		p = newProblem(http.StatusInternalServerError, "internal")
 	}
 	writeProblem(w, p)
