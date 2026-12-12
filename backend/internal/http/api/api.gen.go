@@ -18,6 +18,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for LedgerEntryReason.
+const (
+	LedgerEntryReasonAdjustment       LedgerEntryReason = "adjustment"
+	LedgerEntryReasonPurchase         LedgerEntryReason = "purchase"
+	LedgerEntryReasonTask             LedgerEntryReason = "task"
+	LedgerEntryReasonVoucherFulfilled LedgerEntryReason = "voucher_fulfilled"
+)
+
+// Valid indicates whether the value is a known member of the LedgerEntryReason enum.
+func (e LedgerEntryReason) Valid() bool {
+	switch e {
+	case LedgerEntryReasonAdjustment:
+		return true
+	case LedgerEntryReasonPurchase:
+		return true
+	case LedgerEntryReasonTask:
+		return true
+	case LedgerEntryReasonVoucherFulfilled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleAdmin  Role = "admin"
@@ -99,6 +123,30 @@ func (e Transport) Valid() bool {
 	case Bearer:
 		return true
 	case Cookie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoucherStatus.
+const (
+	Cancelled VoucherStatus = "cancelled"
+	Fulfilled VoucherStatus = "fulfilled"
+	Owned     VoucherStatus = "owned"
+	Redeemed  VoucherStatus = "redeemed"
+)
+
+// Valid indicates whether the value is a known member of the VoucherStatus enum.
+func (e VoucherStatus) Valid() bool {
+	switch e {
+	case Cancelled:
+		return true
+	case Fulfilled:
+		return true
+	case Owned:
+		return true
+	case Redeemed:
 		return true
 	default:
 		return false
@@ -237,6 +285,21 @@ type InvitePreview struct {
 	HouseholdName string `json:"householdName"`
 }
 
+// LedgerEntry defines model for LedgerEntry.
+type LedgerEntry struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Delta     int                `json:"delta"`
+	Id        openapi_types.UUID `json:"id"`
+	MemberId  openapi_types.UUID `json:"memberId"`
+	Reason    LedgerEntryReason  `json:"reason"`
+
+	// Title Title of the task or voucher
+	Title string `json:"title"`
+}
+
+// LedgerEntryReason defines model for LedgerEntry.Reason.
+type LedgerEntryReason string
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Email     string     `json:"email"`
@@ -298,6 +361,22 @@ type MyHousehold struct {
 	Role         Role               `json:"role"`
 }
 
+// Points defines model for Points.
+type Points struct {
+	Balances []PointsBalance `json:"balances"`
+
+	// Ledger The latest 50 entries
+	Ledger []LedgerEntry `json:"ledger"`
+}
+
+// PointsBalance defines model for PointsBalance.
+type PointsBalance struct {
+	MemberId openapi_types.UUID `json:"memberId"`
+
+	// Points Negative if spent points were taken back by an undo
+	Points int `json:"points"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	Code   string  `json:"code"`
@@ -347,6 +426,35 @@ type Session struct {
 	ExpiresAt time.Time                 `json:"expiresAt"`
 	Token     nullable.Nullable[string] `json:"token"`
 	User      User                      `json:"user"`
+}
+
+// ShopItem defines model for ShopItem.
+type ShopItem struct {
+	Active      bool               `json:"active"`
+	Cost        int                `json:"cost"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// PayFulfiller Whoever fulfills the voucher receives the cost as points
+	PayFulfiller bool   `json:"payFulfiller"`
+	Title        string `json:"title"`
+}
+
+// ShopItemCreate defines model for ShopItemCreate.
+type ShopItemCreate struct {
+	Cost         int     `json:"cost"`
+	Description  *string `json:"description,omitempty"`
+	PayFulfiller *bool   `json:"payFulfiller,omitempty"`
+	Title        string  `json:"title"`
+}
+
+// ShopItemPatch defines model for ShopItemPatch.
+type ShopItemPatch struct {
+	Active       *bool   `json:"active,omitempty"`
+	Cost         *int    `json:"cost,omitempty"`
+	Description  *string `json:"description,omitempty"`
+	PayFulfiller *bool   `json:"payFulfiller,omitempty"`
+	Title        *string `json:"title,omitempty"`
 }
 
 // ShoppingItem defines model for ShoppingItem.
@@ -413,8 +521,11 @@ type Task struct {
 	Overdue         bool                                  `json:"overdue"`
 
 	// ParticipantIds Empty if all members take part
-	ParticipantIds      []openapi_types.UUID                  `json:"participantIds"`
-	Points              int                                   `json:"points"`
+	ParticipantIds []openapi_types.UUID `json:"participantIds"`
+	Points         int                  `json:"points"`
+
+	// PointsDeadlineAt Completions until then earn the points, null for no limit
+	PointsDeadlineAt    nullable.Nullable[time.Time]          `json:"pointsDeadlineAt"`
 	PointsDeadlineHours nullable.Nullable[int]                `json:"pointsDeadlineHours"`
 	RoomId              nullable.Nullable[openapi_types.UUID] `json:"roomId"`
 	Title               string                                `json:"title"`
@@ -472,6 +583,24 @@ type User struct {
 	Id          openapi_types.UUID `json:"id"`
 }
 
+// Voucher defines model for Voucher.
+type Voucher struct {
+	// Cost Price at the time of the purchase
+	Cost         int                                   `json:"cost"`
+	FulfilledAt  nullable.Nullable[time.Time]          `json:"fulfilledAt"`
+	FulfilledBy  nullable.Nullable[openapi_types.UUID] `json:"fulfilledBy"`
+	Id           openapi_types.UUID                    `json:"id"`
+	OwnerId      openapi_types.UUID                    `json:"ownerId"`
+	PayFulfiller bool                                  `json:"payFulfiller"`
+	PurchasedAt  time.Time                             `json:"purchasedAt"`
+	RedeemedAt   nullable.Nullable[time.Time]          `json:"redeemedAt"`
+	Status       VoucherStatus                         `json:"status"`
+	Title        string                                `json:"title"`
+}
+
+// VoucherStatus defines model for Voucher.Status.
+type VoucherStatus string
+
 // Aid defines model for aid.
 type Aid = openapi_types.UUID
 
@@ -490,11 +619,17 @@ type Mid = openapi_types.UUID
 // Rid defines model for rid.
 type Rid = openapi_types.UUID
 
+// Sid defines model for sid.
+type Sid = openapi_types.UUID
+
 // Tid defines model for tid.
 type Tid = openapi_types.UUID
 
 // Token defines model for token.
 type Token = string
+
+// Vid defines model for vid.
+type Vid = openapi_types.UUID
 
 // SessionStarted defines model for SessionStarted.
 type SessionStarted = Session
@@ -538,6 +673,12 @@ type CreateRoomJSONRequestBody = RoomCreate
 
 // UpdateRoomJSONRequestBody defines body for UpdateRoom for application/json ContentType.
 type UpdateRoomJSONRequestBody = RoomPatch
+
+// CreateShopItemJSONRequestBody defines body for CreateShopItem for application/json ContentType.
+type CreateShopItemJSONRequestBody = ShopItemCreate
+
+// UpdateShopItemJSONRequestBody defines body for UpdateShopItem for application/json ContentType.
+type UpdateShopItemJSONRequestBody = ShopItemPatch
 
 // AddShoppingItemJSONRequestBody defines body for AddShoppingItem for application/json ContentType.
 type AddShoppingItemJSONRequestBody = ShoppingItemCreate
@@ -607,6 +748,9 @@ type ServerInterface interface {
 	// PutCharacter Save one's own character
 	// (PUT /api/v1/households/{hid}/members/{mid}/character)
 	PutCharacter(w http.ResponseWriter, r *http.Request, hid Hid, mid Mid)
+	// GetPoints Points of all members and the latest ledger entries
+	// (GET /api/v1/households/{hid}/points)
+	GetPoints(w http.ResponseWriter, r *http.Request, hid Hid)
 
 	// (GET /api/v1/households/{hid}/rooms)
 	ListRooms(w http.ResponseWriter, r *http.Request, hid Hid)
@@ -619,6 +763,21 @@ type ServerInterface interface {
 	// UpdateRoom Edit or reorder a room (admin)
 	// (PATCH /api/v1/households/{hid}/rooms/{rid})
 	UpdateRoom(w http.ResponseWriter, r *http.Request, hid Hid, rid Rid)
+
+	// (GET /api/v1/households/{hid}/shop)
+	ListShopItems(w http.ResponseWriter, r *http.Request, hid Hid)
+	// CreateShopItem Any member may offer something
+	// (POST /api/v1/households/{hid}/shop)
+	CreateShopItem(w http.ResponseWriter, r *http.Request, hid Hid)
+	// DeleteShopItem Delete an item (admin); bought vouchers stay valid
+	// (DELETE /api/v1/households/{hid}/shop/{sid})
+	DeleteShopItem(w http.ResponseWriter, r *http.Request, hid Hid, sid Sid)
+	// UpdateShopItem Change an item (admin); bought vouchers keep their conditions
+	// (PATCH /api/v1/households/{hid}/shop/{sid})
+	UpdateShopItem(w http.ResponseWriter, r *http.Request, hid Hid, sid Sid)
+	// BuyShopItem Buy a voucher; 409 insufficient_points
+	// (POST /api/v1/households/{hid}/shop/{sid}/buy)
+	BuyShopItem(w http.ResponseWriter, r *http.Request, hid Hid, sid Sid)
 	// GetShoppingList Open items, items checked in the last 24 hours and suggestions
 	// (GET /api/v1/households/{hid}/shopping)
 	GetShoppingList(w http.ResponseWriter, r *http.Request, hid Hid)
@@ -652,6 +811,18 @@ type ServerInterface interface {
 	// CompleteTask Mark a task as done by oneself or another member
 	// (POST /api/v1/households/{hid}/tasks/{tid}/complete)
 	CompleteTask(w http.ResponseWriter, r *http.Request, hid Hid, tid Tid)
+	// ListVouchers Open vouchers of all members and those fulfilled in the last 30 days
+	// (GET /api/v1/households/{hid}/vouchers)
+	ListVouchers(w http.ResponseWriter, r *http.Request, hid Hid)
+	// CancelVoucher Return an unredeemed voucher for a refund (owner)
+	// (POST /api/v1/households/{hid}/vouchers/{vid}/cancel)
+	CancelVoucher(w http.ResponseWriter, r *http.Request, hid Hid, vid Vid)
+	// FulfillVoucher Mark the favor as done (anyone but the owner)
+	// (POST /api/v1/households/{hid}/vouchers/{vid}/fulfill)
+	FulfillVoucher(w http.ResponseWriter, r *http.Request, hid Hid, vid Vid)
+	// RedeemVoucher Ask for the favor (owner)
+	// (POST /api/v1/households/{hid}/vouchers/{vid}/redeem)
+	RedeemVoucher(w http.ResponseWriter, r *http.Request, hid Hid, vid Vid)
 	// GetInvite Preview a valid invite, used by the join page before login
 	// (GET /api/v1/invites/{token})
 	GetInvite(w http.ResponseWriter, r *http.Request, token Token)
@@ -1129,6 +1300,32 @@ func (siw *ServerInterfaceWrapper) PutCharacter(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetPoints operation middleware
+func (siw *ServerInterfaceWrapper) GetPoints(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPoints(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRooms operation middleware
 func (siw *ServerInterfaceWrapper) ListRooms(w http.ResponseWriter, r *http.Request) {
 
@@ -1242,6 +1439,163 @@ func (siw *ServerInterfaceWrapper) UpdateRoom(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateRoom(w, r, hid, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListShopItems operation middleware
+func (siw *ServerInterfaceWrapper) ListShopItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListShopItems(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateShopItem operation middleware
+func (siw *ServerInterfaceWrapper) CreateShopItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateShopItem(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteShopItem operation middleware
+func (siw *ServerInterfaceWrapper) DeleteShopItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sid" -------------
+	var sid Sid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sid", r.PathValue("sid"), &sid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteShopItem(w, r, hid, sid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateShopItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdateShopItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sid" -------------
+	var sid Sid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sid", r.PathValue("sid"), &sid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateShopItem(w, r, hid, sid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BuyShopItem operation middleware
+func (siw *ServerInterfaceWrapper) BuyShopItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sid" -------------
+	var sid Sid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sid", r.PathValue("sid"), &sid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BuyShopItem(w, r, hid, sid)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1591,6 +1945,137 @@ func (siw *ServerInterfaceWrapper) CompleteTask(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListVouchers operation middleware
+func (siw *ServerInterfaceWrapper) ListVouchers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVouchers(w, r, hid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelVoucher operation middleware
+func (siw *ServerInterfaceWrapper) CancelVoucher(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "vid" -------------
+	var vid Vid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vid", r.PathValue("vid"), &vid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelVoucher(w, r, hid, vid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FulfillVoucher operation middleware
+func (siw *ServerInterfaceWrapper) FulfillVoucher(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "vid" -------------
+	var vid Vid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vid", r.PathValue("vid"), &vid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FulfillVoucher(w, r, hid, vid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RedeemVoucher operation middleware
+func (siw *ServerInterfaceWrapper) RedeemVoucher(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hid" -------------
+	var hid Hid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hid", r.PathValue("hid"), &hid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "vid" -------------
+	var vid Vid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vid", r.PathValue("vid"), &vid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RedeemVoucher(w, r, hid, vid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInvite operation middleware
 func (siw *ServerInterfaceWrapper) GetInvite(w http.ResponseWriter, r *http.Request) {
 
@@ -1841,6 +2326,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/shopping", wrapper.AddShoppingItem)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/households/{hid}/shopping/{iid}", wrapper.DeleteShoppingItem)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/households/{hid}/shopping/{iid}", wrapper.UpdateShoppingItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/points", wrapper.GetPoints)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/shop", wrapper.ListShopItems)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/shop", wrapper.CreateShopItem)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/households/{hid}/shop/{sid}", wrapper.DeleteShopItem)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/households/{hid}/shop/{sid}", wrapper.UpdateShopItem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/shop/{sid}/buy", wrapper.BuyShopItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/households/{hid}/vouchers", wrapper.ListVouchers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/vouchers/{vid}/redeem", wrapper.RedeemVoucher)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/vouchers/{vid}/fulfill", wrapper.FulfillVoucher)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/households/{hid}/vouchers/{vid}/cancel", wrapper.CancelVoucher)
 
 	return m
 }
@@ -2512,6 +3007,45 @@ func (response PutCharacterdefaultApplicationProblemPlusJSONResponse) VisitPutCh
 	return err
 }
 
+type GetPointsRequestObject struct {
+	Hid Hid `json:"hid"`
+}
+
+type GetPointsResponseObject interface {
+	VisitGetPointsResponse(w http.ResponseWriter) error
+}
+
+type GetPoints200JSONResponse Points
+
+func (response GetPoints200JSONResponse) VisitGetPointsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPointsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPointsdefaultApplicationProblemPlusJSONResponse) VisitGetPointsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRoomsRequestObject struct {
 	Hid Hid `json:"hid"`
 }
@@ -2655,6 +3189,200 @@ type UpdateRoomdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateRoomdefaultApplicationProblemPlusJSONResponse) VisitUpdateRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListShopItemsRequestObject struct {
+	Hid Hid `json:"hid"`
+}
+
+type ListShopItemsResponseObject interface {
+	VisitListShopItemsResponse(w http.ResponseWriter) error
+}
+
+type ListShopItems200JSONResponse []ShopItem
+
+func (response ListShopItems200JSONResponse) VisitListShopItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListShopItemsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListShopItemsdefaultApplicationProblemPlusJSONResponse) VisitListShopItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShopItemRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Body *CreateShopItemJSONRequestBody
+}
+
+type CreateShopItemResponseObject interface {
+	VisitCreateShopItemResponse(w http.ResponseWriter) error
+}
+
+type CreateShopItem201JSONResponse ShopItem
+
+func (response CreateShopItem201JSONResponse) VisitCreateShopItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShopItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateShopItemdefaultApplicationProblemPlusJSONResponse) VisitCreateShopItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteShopItemRequestObject struct {
+	Hid Hid `json:"hid"`
+	Sid Sid `json:"sid"`
+}
+
+type DeleteShopItemResponseObject interface {
+	VisitDeleteShopItemResponse(w http.ResponseWriter) error
+}
+
+type DeleteShopItem204Response struct {
+}
+
+func (response DeleteShopItem204Response) VisitDeleteShopItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteShopItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteShopItemdefaultApplicationProblemPlusJSONResponse) VisitDeleteShopItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShopItemRequestObject struct {
+	Hid  Hid `json:"hid"`
+	Sid  Sid `json:"sid"`
+	Body *UpdateShopItemJSONRequestBody
+}
+
+type UpdateShopItemResponseObject interface {
+	VisitUpdateShopItemResponse(w http.ResponseWriter) error
+}
+
+type UpdateShopItem200JSONResponse ShopItem
+
+func (response UpdateShopItem200JSONResponse) VisitUpdateShopItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShopItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateShopItemdefaultApplicationProblemPlusJSONResponse) VisitUpdateShopItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BuyShopItemRequestObject struct {
+	Hid Hid `json:"hid"`
+	Sid Sid `json:"sid"`
+}
+
+type BuyShopItemResponseObject interface {
+	VisitBuyShopItemResponse(w http.ResponseWriter) error
+}
+
+type BuyShopItem201JSONResponse Voucher
+
+func (response BuyShopItem201JSONResponse) VisitBuyShopItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BuyShopItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response BuyShopItemdefaultApplicationProblemPlusJSONResponse) VisitBuyShopItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3094,6 +3822,165 @@ func (response CompleteTaskdefaultApplicationProblemPlusJSONResponse) VisitCompl
 	return err
 }
 
+type ListVouchersRequestObject struct {
+	Hid Hid `json:"hid"`
+}
+
+type ListVouchersResponseObject interface {
+	VisitListVouchersResponse(w http.ResponseWriter) error
+}
+
+type ListVouchers200JSONResponse []Voucher
+
+func (response ListVouchers200JSONResponse) VisitListVouchersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVouchersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListVouchersdefaultApplicationProblemPlusJSONResponse) VisitListVouchersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelVoucherRequestObject struct {
+	Hid Hid `json:"hid"`
+	Vid Vid `json:"vid"`
+}
+
+type CancelVoucherResponseObject interface {
+	VisitCancelVoucherResponse(w http.ResponseWriter) error
+}
+
+type CancelVoucher200JSONResponse Voucher
+
+func (response CancelVoucher200JSONResponse) VisitCancelVoucherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelVoucherdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CancelVoucherdefaultApplicationProblemPlusJSONResponse) VisitCancelVoucherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FulfillVoucherRequestObject struct {
+	Hid Hid `json:"hid"`
+	Vid Vid `json:"vid"`
+}
+
+type FulfillVoucherResponseObject interface {
+	VisitFulfillVoucherResponse(w http.ResponseWriter) error
+}
+
+type FulfillVoucher200JSONResponse Voucher
+
+func (response FulfillVoucher200JSONResponse) VisitFulfillVoucherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FulfillVoucherdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response FulfillVoucherdefaultApplicationProblemPlusJSONResponse) VisitFulfillVoucherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RedeemVoucherRequestObject struct {
+	Hid Hid `json:"hid"`
+	Vid Vid `json:"vid"`
+}
+
+type RedeemVoucherResponseObject interface {
+	VisitRedeemVoucherResponse(w http.ResponseWriter) error
+}
+
+type RedeemVoucher200JSONResponse Voucher
+
+func (response RedeemVoucher200JSONResponse) VisitRedeemVoucherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RedeemVoucherdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RedeemVoucherdefaultApplicationProblemPlusJSONResponse) VisitRedeemVoucherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetInviteRequestObject struct {
 	Token Token `json:"token"`
 }
@@ -3337,6 +4224,9 @@ type StrictServerInterface interface {
 	// PutCharacter Save one's own character
 	// (PUT /api/v1/households/{hid}/members/{mid}/character)
 	PutCharacter(ctx context.Context, request PutCharacterRequestObject) (PutCharacterResponseObject, error)
+	// GetPoints Points of all members and the latest ledger entries
+	// (GET /api/v1/households/{hid}/points)
+	GetPoints(ctx context.Context, request GetPointsRequestObject) (GetPointsResponseObject, error)
 
 	// (GET /api/v1/households/{hid}/rooms)
 	ListRooms(ctx context.Context, request ListRoomsRequestObject) (ListRoomsResponseObject, error)
@@ -3349,6 +4239,21 @@ type StrictServerInterface interface {
 	// UpdateRoom Edit or reorder a room (admin)
 	// (PATCH /api/v1/households/{hid}/rooms/{rid})
 	UpdateRoom(ctx context.Context, request UpdateRoomRequestObject) (UpdateRoomResponseObject, error)
+
+	// (GET /api/v1/households/{hid}/shop)
+	ListShopItems(ctx context.Context, request ListShopItemsRequestObject) (ListShopItemsResponseObject, error)
+	// CreateShopItem Any member may offer something
+	// (POST /api/v1/households/{hid}/shop)
+	CreateShopItem(ctx context.Context, request CreateShopItemRequestObject) (CreateShopItemResponseObject, error)
+	// DeleteShopItem Delete an item (admin); bought vouchers stay valid
+	// (DELETE /api/v1/households/{hid}/shop/{sid})
+	DeleteShopItem(ctx context.Context, request DeleteShopItemRequestObject) (DeleteShopItemResponseObject, error)
+	// UpdateShopItem Change an item (admin); bought vouchers keep their conditions
+	// (PATCH /api/v1/households/{hid}/shop/{sid})
+	UpdateShopItem(ctx context.Context, request UpdateShopItemRequestObject) (UpdateShopItemResponseObject, error)
+	// BuyShopItem Buy a voucher; 409 insufficient_points
+	// (POST /api/v1/households/{hid}/shop/{sid}/buy)
+	BuyShopItem(ctx context.Context, request BuyShopItemRequestObject) (BuyShopItemResponseObject, error)
 	// GetShoppingList Open items, items checked in the last 24 hours and suggestions
 	// (GET /api/v1/households/{hid}/shopping)
 	GetShoppingList(ctx context.Context, request GetShoppingListRequestObject) (GetShoppingListResponseObject, error)
@@ -3382,6 +4287,18 @@ type StrictServerInterface interface {
 	// CompleteTask Mark a task as done by oneself or another member
 	// (POST /api/v1/households/{hid}/tasks/{tid}/complete)
 	CompleteTask(ctx context.Context, request CompleteTaskRequestObject) (CompleteTaskResponseObject, error)
+	// ListVouchers Open vouchers of all members and those fulfilled in the last 30 days
+	// (GET /api/v1/households/{hid}/vouchers)
+	ListVouchers(ctx context.Context, request ListVouchersRequestObject) (ListVouchersResponseObject, error)
+	// CancelVoucher Return an unredeemed voucher for a refund (owner)
+	// (POST /api/v1/households/{hid}/vouchers/{vid}/cancel)
+	CancelVoucher(ctx context.Context, request CancelVoucherRequestObject) (CancelVoucherResponseObject, error)
+	// FulfillVoucher Mark the favor as done (anyone but the owner)
+	// (POST /api/v1/households/{hid}/vouchers/{vid}/fulfill)
+	FulfillVoucher(ctx context.Context, request FulfillVoucherRequestObject) (FulfillVoucherResponseObject, error)
+	// RedeemVoucher Ask for the favor (owner)
+	// (POST /api/v1/households/{hid}/vouchers/{vid}/redeem)
+	RedeemVoucher(ctx context.Context, request RedeemVoucherRequestObject) (RedeemVoucherResponseObject, error)
 	// GetInvite Preview a valid invite, used by the join page before login
 	// (GET /api/v1/invites/{token})
 	GetInvite(ctx context.Context, request GetInviteRequestObject) (GetInviteResponseObject, error)
@@ -3919,6 +4836,32 @@ func (sh *strictHandler) PutCharacter(w http.ResponseWriter, r *http.Request, hi
 	}
 }
 
+// GetPoints operation middleware
+func (sh *strictHandler) GetPoints(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request GetPointsRequestObject
+
+	request.Hid = hid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPoints(ctx, request.(GetPointsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPoints")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPointsResponseObject); ok {
+		if err := validResponse.VisitGetPointsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRooms operation middleware
 func (sh *strictHandler) ListRooms(w http.ResponseWriter, r *http.Request, hid Hid) {
 	var request ListRoomsRequestObject
@@ -4032,6 +4975,153 @@ func (sh *strictHandler) UpdateRoom(w http.ResponseWriter, r *http.Request, hid 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateRoomResponseObject); ok {
 		if err := validResponse.VisitUpdateRoomResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListShopItems operation middleware
+func (sh *strictHandler) ListShopItems(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request ListShopItemsRequestObject
+
+	request.Hid = hid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListShopItems(ctx, request.(ListShopItemsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListShopItems")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListShopItemsResponseObject); ok {
+		if err := validResponse.VisitListShopItemsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateShopItem operation middleware
+func (sh *strictHandler) CreateShopItem(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request CreateShopItemRequestObject
+
+	request.Hid = hid
+
+	var body CreateShopItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateShopItem(ctx, request.(CreateShopItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateShopItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateShopItemResponseObject); ok {
+		if err := validResponse.VisitCreateShopItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteShopItem operation middleware
+func (sh *strictHandler) DeleteShopItem(w http.ResponseWriter, r *http.Request, hid Hid, sid Sid) {
+	var request DeleteShopItemRequestObject
+
+	request.Hid = hid
+	request.Sid = sid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteShopItem(ctx, request.(DeleteShopItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteShopItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteShopItemResponseObject); ok {
+		if err := validResponse.VisitDeleteShopItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateShopItem operation middleware
+func (sh *strictHandler) UpdateShopItem(w http.ResponseWriter, r *http.Request, hid Hid, sid Sid) {
+	var request UpdateShopItemRequestObject
+
+	request.Hid = hid
+	request.Sid = sid
+
+	var body UpdateShopItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateShopItem(ctx, request.(UpdateShopItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateShopItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateShopItemResponseObject); ok {
+		if err := validResponse.VisitUpdateShopItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BuyShopItem operation middleware
+func (sh *strictHandler) BuyShopItem(w http.ResponseWriter, r *http.Request, hid Hid, sid Sid) {
+	var request BuyShopItemRequestObject
+
+	request.Hid = hid
+	request.Sid = sid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BuyShopItem(ctx, request.(BuyShopItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BuyShopItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BuyShopItemResponseObject); ok {
+		if err := validResponse.VisitBuyShopItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4359,6 +5449,113 @@ func (sh *strictHandler) CompleteTask(w http.ResponseWriter, r *http.Request, hi
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CompleteTaskResponseObject); ok {
 		if err := validResponse.VisitCompleteTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVouchers operation middleware
+func (sh *strictHandler) ListVouchers(w http.ResponseWriter, r *http.Request, hid Hid) {
+	var request ListVouchersRequestObject
+
+	request.Hid = hid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListVouchers(ctx, request.(ListVouchersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVouchers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVouchersResponseObject); ok {
+		if err := validResponse.VisitListVouchersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelVoucher operation middleware
+func (sh *strictHandler) CancelVoucher(w http.ResponseWriter, r *http.Request, hid Hid, vid Vid) {
+	var request CancelVoucherRequestObject
+
+	request.Hid = hid
+	request.Vid = vid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelVoucher(ctx, request.(CancelVoucherRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelVoucher")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelVoucherResponseObject); ok {
+		if err := validResponse.VisitCancelVoucherResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FulfillVoucher operation middleware
+func (sh *strictHandler) FulfillVoucher(w http.ResponseWriter, r *http.Request, hid Hid, vid Vid) {
+	var request FulfillVoucherRequestObject
+
+	request.Hid = hid
+	request.Vid = vid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FulfillVoucher(ctx, request.(FulfillVoucherRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FulfillVoucher")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FulfillVoucherResponseObject); ok {
+		if err := validResponse.VisitFulfillVoucherResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RedeemVoucher operation middleware
+func (sh *strictHandler) RedeemVoucher(w http.ResponseWriter, r *http.Request, hid Hid, vid Vid) {
+	var request RedeemVoucherRequestObject
+
+	request.Hid = hid
+	request.Vid = vid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RedeemVoucher(ctx, request.(RedeemVoucherRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RedeemVoucher")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RedeemVoucherResponseObject); ok {
+		if err := validResponse.VisitRedeemVoucherResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

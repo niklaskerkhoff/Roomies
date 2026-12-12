@@ -64,6 +64,16 @@ type Membership struct {
 	CreatedAt   time.Time
 }
 
+type PointsLedger struct {
+	ID           uuid.UUID
+	HouseholdID  uuid.UUID
+	MembershipID uuid.UUID
+	Delta        int32
+	Reason       string
+	RefID        *uuid.UUID
+	CreatedAt    time.Time
+}
+
 type Room struct {
 	ID          uuid.UUID
 	HouseholdID uuid.UUID
@@ -80,6 +90,17 @@ type Session struct {
 	Kind      string
 	ExpiresAt time.Time
 	CreatedAt time.Time
+}
+
+type ShopItem struct {
+	ID           uuid.UUID
+	HouseholdID  uuid.UUID
+	Title        string
+	Description  string
+	Cost         int32
+	PayFulfiller bool
+	Active       bool
+	CreatedAt    time.Time
 }
 
 type ShoppingItem struct {
@@ -120,4 +141,19 @@ type User struct {
 	PasswordHash string
 	DisplayName  string
 	CreatedAt    time.Time
+}
+
+type Voucher struct {
+	ID                uuid.UUID
+	HouseholdID       uuid.UUID
+	ShopItemID        *uuid.UUID
+	Title             string
+	Cost              int32
+	PayFulfiller      bool
+	OwnerMembershipID uuid.UUID
+	PurchasedAt       time.Time
+	Status            string
+	RedeemedAt        *time.Time
+	FulfilledBy       *uuid.UUID
+	FulfilledAt       *time.Time
 }

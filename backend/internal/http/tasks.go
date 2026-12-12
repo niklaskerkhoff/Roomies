@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"roomies/internal/http/api"
+	"roomies/internal/points"
 	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
@@ -35,7 +36,7 @@ func (s *Server) ListTasks(ctx context.Context, req api.ListTasksRequestObject) 
 	res := api.ListTasks200JSONResponse{}
 	for _, t := range snap.Tasks {
 		if !t.Finished() {
-			res = append(res, toTask(t, active))
+			res = append(res, toTask(t, snap.Loc, active))
 		}
 	}
 	return res, nil
@@ -61,7 +62,7 @@ func (s *Server) task(ctx context.Context, a access, id uuid.UUID) (api.Task, er
 		return api.Task{}, errNotFound
 	}
 	active, err := s.activeMembers(ctx, a)
-	return toTask(t, active), err
+	return toTask(t, snap.Loc, active), err
 }
 
 // activeMembers returns the ids of everybody living in the household today, in order of joining.
@@ -278,13 +279,20 @@ func (s *Server) CompleteTask(ctx context.Context, req api.CompleteTaskRequestOb
 		}
 		completion, err = q.CreateCompletion(ctx, db.CreateCompletionParams{
 			ID: store.NewID(), TaskID: task.ID, MembershipID: doer.ID, AssigneeMembershipID: task.Next, CompletedAt: a.now,
+			PointsAwarded: points.Award(task.Points, pointsDeadline(task, a.loc), a.now),
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return addPoints(ctx, q, a, doer.ID, completion.PointsAwarded, points.ReasonTask, completion.ID)
 	})
 	if err != nil {
 		return nil, err
 	}
 	s.hub.Publish(req.Hid, realtime.TaskCompleted, req.Tid)
+	if completion.PointsAwarded != 0 {
+		s.hub.Publish(req.Hid, realtime.PointsChanged, doer.ID)
+	}
 	return api.CompleteTask201JSONResponse(toCompletion(completion, task.Title, a)), nil
 }
 
@@ -312,13 +320,19 @@ func (s *Server) UndoCompletion(ctx context.Context, req api.UndoCompletionReque
 		case a.now.Sub(c.CompletedAt) > undoWindow:
 			return newProblem(http.StatusConflict, "undo_expired")
 		}
-		row.Completion, err = q.UndoCompletion(ctx, db.UndoCompletionParams{ID: c.ID, Now: a.now})
-		return err
+		if row.Completion, err = q.UndoCompletion(ctx, db.UndoCompletionParams{ID: c.ID, Now: a.now}); err != nil {
+			return err
+		}
+		// This may lead to a negative balance if the points have been spent already.
+		return addPoints(ctx, q, a, c.MembershipID, -c.PointsAwarded, points.ReasonTask, c.ID)
 	})
 	if err != nil {
 		return nil, err
 	}
 	s.hub.Publish(req.Hid, realtime.CompletionUndone, req.Cid)
+	if row.Completion.PointsAwarded != 0 {
+		s.hub.Publish(req.Hid, realtime.PointsChanged, row.Completion.MembershipID)
+	}
 	return api.UndoCompletion200JSONResponse(toCompletion(row.Completion, row.Title, a)), nil
 }
 
@@ -406,11 +420,12 @@ func (s *Server) GetStats(ctx context.Context, req api.GetStatsRequestObject) (a
 	return res, nil
 }
 
-func toTask(t tasks.State, active []uuid.UUID) api.Task {
+func toTask(t tasks.State, loc *time.Location, active []uuid.UUID) api.Task {
 	res := api.Task{
 		Id: t.ID, RoomId: null(t.RoomID), Title: t.Title, Description: t.Description, Kind: api.TaskKind(t.Kind),
 		IntervalDays: null(toInt(t.IntervalDays)), EffortWeight: t.EffortWeight, Points: int(t.Points),
-		PointsDeadlineHours: null(toInt(t.PointsDeadlineHours)), Active: t.Active, ParticipantIds: append([]uuid.UUID{}, t.Participants...),
+		PointsDeadlineHours: null(toInt(t.PointsDeadlineHours)),
+		PointsDeadlineAt:    null(pointsDeadline(t, loc)), Active: t.Active, ParticipantIds: append([]uuid.UUID{}, t.Participants...),
 		CreatedAt: t.CreatedAt, LastCompletedAt: null[time.Time](nil), LastCompletedBy: null[uuid.UUID](nil),
 		DueDate: null(datePtr(nil)), Overdue: t.Overdue, NextAssigneeId: null(t.Next), Balances: []api.Balance{},
 	}
@@ -427,6 +442,10 @@ func toTask(t tasks.State, active []uuid.UUID) api.Task {
 		}
 	}
 	return res
+}
+
+func pointsDeadline(t tasks.State, loc *time.Location) *time.Time {
+	return points.Deadline(t.PointsDeadlineHours, t.Due, t.CreatedAt, loc)
 }
 
 func toCompletion(c db.Completion, title string, a access) api.Completion {

@@ -99,7 +99,55 @@ func create(ctx context.Context, q *db.Queries, now time.Time) error {
 	if err := createChores(ctx, q, household, members, start, now); err != nil {
 		return fmt.Errorf("tasks: %w", err)
 	}
+	if err := createShop(ctx, q, household, members, now); err != nil {
+		return fmt.Errorf("shop: %w", err)
+	}
 	return nil
+}
+
+// createShop creates shop items, points for everybody and an open favor.
+func createShop(ctx context.Context, q *db.Queries, h db.Household, members []uuid.UUID, now time.Time) error {
+	for i, points := range []int32{7, 12, 4, 3} {
+		if err := q.AddPoints(ctx, db.AddPointsParams{
+			ID: store.NewID(), HouseholdID: h.ID, MembershipID: members[i], Delta: points, Reason: "adjustment", CreatedAt: now.AddDate(0, 0, -10),
+		}); err != nil {
+			return err
+		}
+	}
+	var favor db.ShopItem
+	for _, i := range []struct {
+		title, description string
+		cost               int32
+		pay                bool
+	}{
+		{"Jemand kauft für mich ein", "Eine Einkaufstasche voll.", 5, true},
+		{"Frühstück ans Bett", "Mit Kaffee!", 8, true},
+		{"Film aussuchen", "Ohne Widerrede der anderen.", 3, false},
+	} {
+		item, err := q.CreateShopItem(ctx, db.CreateShopItemParams{
+			ID: store.NewID(), HouseholdID: h.ID, Title: i.title, Description: i.description, Cost: i.cost, PayFulfiller: i.pay,
+		})
+		if err != nil {
+			return err
+		}
+		if favor.Title == "" {
+			favor = item
+		}
+	}
+	v, err := q.CreateVoucher(ctx, db.CreateVoucherParams{
+		ID: store.NewID(), HouseholdID: h.ID, ShopItemID: &favor.ID, Title: favor.Title, Cost: favor.Cost, PayFulfiller: favor.PayFulfiller,
+		OwnerMembershipID: members[1], PurchasedAt: now.AddDate(0, 0, -1),
+	})
+	if err != nil {
+		return err
+	}
+	if err := q.AddPoints(ctx, db.AddPointsParams{
+		ID: store.NewID(), HouseholdID: h.ID, MembershipID: members[1], Delta: -favor.Cost, Reason: "purchase", RefID: &v.ID, CreatedAt: v.PurchasedAt,
+	}); err != nil {
+		return err
+	}
+	_, err = q.UpdateVoucher(ctx, db.UpdateVoucherParams{ID: v.ID, Status: "redeemed", RedeemedAt: &now})
+	return err
 }
 
 func createMembers(ctx context.Context, q *db.Queries, h db.Household, joined time.Time, loc *time.Location) ([]uuid.UUID, error) {

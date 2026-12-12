@@ -25,6 +25,7 @@ const (
 	ShoppingChanged  EventType = "shopping.changed"
 	PointsChanged    EventType = "points.changed"
 	VoucherChanged   EventType = "voucher.changed"
+	ShopChanged      EventType = "shop.changed"
 )
 
 type event struct {

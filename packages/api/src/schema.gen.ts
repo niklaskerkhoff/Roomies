@@ -481,6 +481,172 @@ export interface paths {
         patch: operations["updateShoppingItem"];
         trace?: never;
     };
+    "/api/v1/households/{hid}/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        /** Points of all members and the latest ledger entries */
+        get: operations["getPoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/shop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        get: operations["listShopItems"];
+        put?: never;
+        /** Any member may offer something */
+        post: operations["createShopItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/shop/{sid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                sid: components["parameters"]["sid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an item (admin); bought vouchers stay valid */
+        delete: operations["deleteShopItem"];
+        options?: never;
+        head?: never;
+        /** Change an item (admin); bought vouchers keep their conditions */
+        patch: operations["updateShopItem"];
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/shop/{sid}/buy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                sid: components["parameters"]["sid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Buy a voucher; 409 insufficient_points */
+        post: operations["buyShopItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        /** Open vouchers of all members and those fulfilled in the last 30 days */
+        get: operations["listVouchers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/vouchers/{vid}/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                vid: components["parameters"]["vid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask for the favor (owner) */
+        post: operations["redeemVoucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/vouchers/{vid}/fulfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                vid: components["parameters"]["vid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark the favor as done (anyone but the owner) */
+        post: operations["fulfillVoucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/households/{hid}/vouchers/{vid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                vid: components["parameters"]["vid"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return an unredeemed voucher for a refund (owner) */
+        post: operations["cancelVoucher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -686,6 +852,11 @@ export interface components {
             effortWeight: number;
             points: number;
             pointsDeadlineHours: number | null;
+            /**
+             * Format: date-time
+             * @description Completions until then earn the points, null for no limit
+             */
+            pointsDeadlineAt: string | null;
             active: boolean;
             /** @description Empty if all members take part */
             participantIds: string[];
@@ -842,6 +1013,74 @@ export interface components {
             quantity?: string | null;
             checked?: boolean;
         };
+        Points: {
+            balances: components["schemas"]["PointsBalance"][];
+            /** @description The latest 50 entries */
+            ledger: components["schemas"]["LedgerEntry"][];
+        };
+        PointsBalance: {
+            /** Format: uuid */
+            memberId: string;
+            /** @description Negative if spent points were taken back by an undo */
+            points: number;
+        };
+        LedgerEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            memberId: string;
+            delta: number;
+            /** @enum {string} */
+            reason: "task" | "purchase" | "voucher_fulfilled" | "adjustment";
+            /** @description Title of the task or voucher */
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ShopItem: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            description: string;
+            cost: number;
+            /** @description Whoever fulfills the voucher receives the cost as points */
+            payFulfiller: boolean;
+            active: boolean;
+        };
+        ShopItemCreate: {
+            title: string;
+            description?: string;
+            cost: number;
+            /** @default true */
+            payFulfiller?: boolean;
+        };
+        ShopItemPatch: {
+            title?: string;
+            description?: string;
+            cost?: number;
+            payFulfiller?: boolean;
+            active?: boolean;
+        };
+        Voucher: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description Price at the time of the purchase */
+            cost: number;
+            payFulfiller: boolean;
+            /** Format: uuid */
+            ownerId: string;
+            /** @enum {string} */
+            status: "owned" | "redeemed" | "fulfilled" | "cancelled";
+            /** Format: date-time */
+            purchasedAt: string;
+            /** Format: date-time */
+            redeemedAt: string | null;
+            /** Format: uuid */
+            fulfilledBy: string | null;
+            /** Format: date-time */
+            fulfilledAt: string | null;
+        };
     };
     responses: {
         /** @description Error */
@@ -884,6 +1123,8 @@ export interface components {
         cid: string;
         /** @description Shopping item id */
         iid: string;
+        sid: string;
+        vid: string;
     };
     requestBodies: never;
     headers: never;
@@ -1804,6 +2045,258 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Points"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listShopItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopItem"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createShopItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopItemCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteShopItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                sid: components["parameters"]["sid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateShopItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                sid: components["parameters"]["sid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopItemPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    buyShopItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                sid: components["parameters"]["sid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listVouchers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    redeemVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                vid: components["parameters"]["vid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    fulfillVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                vid: components["parameters"]["vid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelVoucher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Household id */
+                hid: components["parameters"]["hid"];
+                vid: components["parameters"]["vid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voucher"];
                 };
             };
             default: components["responses"]["Problem"];

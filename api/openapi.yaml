@@ -13,7 +13,7 @@ info:
     `{type, householdId, payload}` with `payload.id` naming the changed object. Types:
     `task.completed`, `task.updated`, `completion.undone`, `absence.changed`,
     `member.changed`, `character.changed`, `household.changed` (name, rooms),
-    `shopping.changed`, `points.changed`, `voucher.changed`.
+    `shopping.changed`, `points.changed`, `voucher.changed`, `shop.changed`.
 paths:
   /healthz:
     get:
@@ -337,6 +337,95 @@ paths:
       responses:
         '204': { description: Done }
         default: { $ref: '#/components/responses/Problem' }
+  # --- points and shop ----------------------------------------------------------
+  /api/v1/households/{hid}/points:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: getPoints
+      tags: [points]
+      summary: Points of all members and the latest ledger entries
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Points' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/shop:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: listShopItems
+      tags: [points]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ShopItem' } } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createShopItem
+      tags: [points]
+      summary: Any member may offer something
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ShopItemCreate' } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopItem' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/shop/{sid}:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/sid' }]
+    patch:
+      operationId: updateShopItem
+      tags: [points]
+      summary: Change an item (admin); bought vouchers keep their conditions
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ShopItemPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ShopItem' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteShopItem
+      tags: [points]
+      summary: Delete an item (admin); bought vouchers stay valid
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/shop/{sid}/buy:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/sid' }]
+    post:
+      operationId: buyShopItem
+      tags: [points]
+      summary: Buy a voucher; 409 insufficient_points
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Voucher' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/vouchers:
+    parameters: [{ $ref: '#/components/parameters/hid' }]
+    get:
+      operationId: listVouchers
+      tags: [points]
+      summary: Open vouchers of all members and those fulfilled in the last 30 days
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Voucher' } } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/vouchers/{vid}/redeem:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/vid' }]
+    post:
+      operationId: redeemVoucher
+      tags: [points]
+      summary: Ask for the favor (owner)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Voucher' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/vouchers/{vid}/fulfill:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/vid' }]
+    post:
+      operationId: fulfillVoucher
+      tags: [points]
+      summary: Mark the favor as done (anyone but the owner)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Voucher' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/households/{hid}/vouchers/{vid}/cancel:
+    parameters: [{ $ref: '#/components/parameters/hid' }, { $ref: '#/components/parameters/vid' }]
+    post:
+      operationId: cancelVoucher
+      tags: [points]
+      summary: Return an unredeemed voucher for a refund (owner)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Voucher' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
   # <paths>
 security:
   - cookie: []
@@ -354,6 +443,8 @@ components:
     tid: { name: tid, in: path, required: true, description: Task id, schema: { type: string, format: uuid } }
     cid: { name: cid, in: path, required: true, description: Completion id, schema: { type: string, format: uuid } }
     iid: { name: iid, in: path, required: true, description: Shopping item id, schema: { type: string, format: uuid } }
+    sid: { name: sid, in: path, required: true, schema: { type: string, format: uuid } }
+    vid: { name: vid, in: path, required: true, schema: { type: string, format: uuid } }
     # <parameters>
   responses:
     Problem:
@@ -571,7 +662,7 @@ components:
     TaskKind: { type: string, enum: [recurring, one_off] }
     Task:
       type: object
-      required: [id, roomId, title, description, kind, intervalDays, effortWeight, points, pointsDeadlineHours, active,
+      required: [id, roomId, title, description, kind, intervalDays, effortWeight, points, pointsDeadlineHours, pointsDeadlineAt, active,
                  participantIds, createdAt, lastCompletedAt, lastCompletedBy, dueDate, overdue, nextAssigneeId, balances]
       properties:
         id: { type: string, format: uuid }
@@ -583,6 +674,7 @@ components:
         effortWeight: { type: number, format: double }
         points: { type: integer }
         pointsDeadlineHours: { type: [integer, 'null'] }
+        pointsDeadlineAt: { type: [string, 'null'], format: date-time, description: 'Completions until then earn the points, null for no limit' }
         active: { type: boolean }
         participantIds: { type: array, description: Empty if all members take part, items: { type: string, format: uuid } }
         createdAt: { type: string, format: date-time }
@@ -706,4 +798,67 @@ components:
         name: { type: string, minLength: 1, maxLength: 80 }
         quantity: { type: [string, 'null'], maxLength: 40 }
         checked: { type: boolean }
+    # --- points and shop ---
+    Points:
+      type: object
+      required: [balances, ledger]
+      properties:
+        balances: { type: array, items: { $ref: '#/components/schemas/PointsBalance' } }
+        ledger: { type: array, description: The latest 50 entries, items: { $ref: '#/components/schemas/LedgerEntry' } }
+    PointsBalance:
+      type: object
+      required: [memberId, points]
+      properties:
+        memberId: { type: string, format: uuid }
+        points: { type: integer, description: Negative if spent points were taken back by an undo }
+    LedgerEntry:
+      type: object
+      required: [id, memberId, delta, reason, title, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        memberId: { type: string, format: uuid }
+        delta: { type: integer }
+        reason: { type: string, enum: [task, purchase, voucher_fulfilled, adjustment] }
+        title: { type: string, description: Title of the task or voucher }
+        createdAt: { type: string, format: date-time }
+    ShopItem:
+      type: object
+      required: [id, title, description, cost, payFulfiller, active]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        cost: { type: integer }
+        payFulfiller: { type: boolean, description: Whoever fulfills the voucher receives the cost as points }
+        active: { type: boolean }
+    ShopItemCreate:
+      type: object
+      required: [title, cost]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 500 }
+        cost: { type: integer, minimum: 1, maximum: 10000 }
+        payFulfiller: { type: boolean, default: true }
+    ShopItemPatch:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 500 }
+        cost: { type: integer, minimum: 1, maximum: 10000 }
+        payFulfiller: { type: boolean }
+        active: { type: boolean }
+    Voucher:
+      type: object
+      required: [id, title, cost, payFulfiller, ownerId, status, purchasedAt, redeemedAt, fulfilledBy, fulfilledAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        cost: { type: integer, description: Price at the time of the purchase }
+        payFulfiller: { type: boolean }
+        ownerId: { type: string, format: uuid }
+        status: { type: string, enum: [owned, redeemed, fulfilled, cancelled] }
+        purchasedAt: { type: string, format: date-time }
+        redeemedAt: { type: [string, 'null'], format: date-time }
+        fulfilledBy: { type: [string, 'null'], format: uuid }
+        fulfilledAt: { type: [string, 'null'], format: date-time }
     # <schemas>
