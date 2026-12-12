@@ -7,6 +7,8 @@ export interface CoreServices {
   api: ApiClient
   storage: StorageAdapter
   clock: ClockAdapter
+  /** WebSocket URL for the events of a household; without it there are no live updates. */
+  realtimeUrl?: (householdId: string) => string
 }
 
 interface CoreContextValue extends CoreServices {

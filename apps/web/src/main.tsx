@@ -17,7 +17,11 @@ registerSW({ immediate: true })
 
 const i18n = createI18n((i) => i.use(initReactI18next))
 const queryClient = createQueryClient()
-const services = { api: createApiClient(), storage: webStorage }
+const services = {
+  api: createApiClient(),
+  storage: webStorage,
+  realtimeUrl: (householdId: string) => `${location.origin.replace(/^http/, 'ws')}/api/v1/ws?household=${householdId}`,
+}
 
 await loadSprites()
 

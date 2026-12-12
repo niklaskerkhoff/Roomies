@@ -17,7 +17,8 @@
     "label": "Hauptmenü",
     "home": "Aufgaben",
     "flat": "WG",
-    "more": "Mehr"
+    "more": "Mehr",
+    "shopping": "Einkauf"
   },
   "roles": {
     "admin": "Admin",
@@ -235,5 +236,15 @@
     "empty": "Noch nichts erledigt.",
     "more": "Mehr anzeigen",
     "insteadOf": "statt {{name}}"
+  },
+  "shopping": {
+    "title": "Einkaufsliste",
+    "add": "Hinzufügen",
+    "input": "Was fehlt?",
+    "placeholder": "z. B. 2 l Milch",
+    "suggestions": "Schnell hinzufügen",
+    "empty": "Die Liste ist leer.",
+    "checked": "Im Wagen",
+    "checkedHint": "Verschwindet nach 24 Stunden."
   }
 }
