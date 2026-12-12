@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Room, Task } from '../types'
+import type { Member, Room, Task } from '../types'
 import { addDays, dayIn, daysBetween } from './days'
 import { cleanliness, dirtStage, flatDirt, roomDirtLevel, roomStatuses, taskDirt } from './dirt'
+import { CLEANING_MS, householdSceneInput } from './scene'
 import { formatDue, groupTasksByUrgency, splitTasks, urgency } from './tasks'
 
 const NOW = new Date('2026-03-15T12:00:00Z')
@@ -109,5 +110,29 @@ describe('tasks', () => {
     const open = task({ kind: 'one_off' })
     const lists = splitTasks([mine, open, nobody, others, mineFirst, task({ active: false })], 'me')
     expect(lists).toEqual({ mine: [mineFirst, mine], open: [open], others: [others, nobody] })
+  })
+})
+
+describe('householdSceneInput', () => {
+  const member = (memberId: string, patch: Partial<Member> = {}): Member => ({
+    id: memberId, userId: memberId, displayName: memberId, role: 'member', joinedAt: TODAY, leftAt: null, active: true, character: null, absence: null, ...patch,
+  })
+
+  it('maps active members and recently cleaned rooms', () => {
+    const rooms: Room[] = [{ id: 'kitchen', name: 'Küche', template: 'kitchen', sortOrder: 0 }]
+    const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString()
+    const tasks = [
+      task({ lastCompletedBy: 'a', lastCompletedAt: minutesAgo(5) }),
+      task({ lastCompletedBy: 'b', lastCompletedAt: minutesAgo(CLEANING_MS / 60_000) }),
+    ]
+    const members = [
+      member('a'), member('b', { absence: { id: 'x', memberId: 'b', startDate: TODAY, endDate: '2026-03-20', note: '' } }), member('gone', { active: false }),
+    ]
+    const input = householdSceneInput(members, roomStatuses(rooms, tasks, NOW), NOW)
+    expect(input.rooms).toEqual([{ id: 'kitchen', name: 'Küche', template: 'kitchen', stage: 0, cleanedBy: ['a'] }])
+    expect(input.members).toEqual([
+      { id: 'a', name: 'a', character: null, absence: null },
+      { id: 'b', name: 'b', character: null, absence: { returnsOn: '2026-03-20' } },
+    ])
   })
 })

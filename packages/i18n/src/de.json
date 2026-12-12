@@ -246,5 +246,10 @@
     "empty": "Die Liste ist leer.",
     "checked": "Im Wagen",
     "checkedHint": "Verschwindet nach 24 Stunden."
+  },
+  "scene": {
+    "flat": "Pixelbild der WG mit allen Räumen",
+    "returns": "ab {{date}}",
+    "returnsOpen": "unbestimmt"
   }
 }
