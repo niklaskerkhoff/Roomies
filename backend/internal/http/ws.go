@@ -10,10 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const (
-	wsPingInterval = 30 * time.Second
-	wsWriteTimeout = 10 * time.Second
-)
+const wsWriteTimeout = 10 * time.Second
 
 // serveWS implements GET /api/v1/ws: it forwards the events of a household until the
 // client disconnects or loses access.
@@ -38,7 +35,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	client := s.hub.Subscribe(hid)
 	defer client.Close()
 	ctx := conn.CloseRead(r.Context()) // clients have nothing to say
-	ping := time.NewTicker(wsPingInterval)
+	ping := time.NewTicker(s.ping)
 	defer ping.Stop()
 	for {
 		select {

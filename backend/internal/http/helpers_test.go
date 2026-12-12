@@ -50,6 +50,8 @@ func newEnv(t *testing.T) *env {
 		Store:  e.store,
 		Notify: e.notify,
 		Now:    func() time.Time { return e.now },
+
+		PingInterval: 50 * time.Millisecond,
 	}).Handler()
 	return e
 }

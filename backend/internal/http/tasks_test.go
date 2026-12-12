@@ -243,6 +243,21 @@ func TestAbsences(t *testing.T) {
 		t.Errorf("open-ended absence = %+v", away)
 	}
 
+	// If absences overlap, the one that ends last tells when somebody is back.
+	var short api.Absence
+	anna.do("POST", f.path+"/absences", obj{"startDate": "2026-03-03", "endDate": "2026-03-06"}, 201, &short)
+	for _, end := range []any{nil, "2026-03-05", "2026-03-20"} {
+		anna.do("PATCH", path, obj{"endDate": end}, 200, &away)
+		want := away.Id
+		if end == "2026-03-05" {
+			want = short.Id
+		}
+		if got := overview().Members[0].Absence.MustGet().Id; got != want {
+			t.Errorf("end %v: the wrong absence is shown", end)
+		}
+	}
+	anna.do("DELETE", f.path+"/absences/"+short.Id.String(), nil, 204, nil)
+
 	// Admins may enter absences for others.
 	var bens api.Absence
 	anna.do("POST", f.path+"/absences", obj{"startDate": "2026-03-04", "memberId": f.members[1]}, 201, &bens)

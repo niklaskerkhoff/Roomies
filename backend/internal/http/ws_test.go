@@ -84,4 +84,15 @@ func TestWebSocket(t *testing.T) {
 	expect("household.changed")
 	f.clients[0].do("PATCH", "/me", obj{"displayName": "Anni"}, 200, nil)
 	expect("member.changed")
+
+	// Whoever moves out is disconnected.
+	f.clients[0].do("PATCH", f.path+"/members/"+f.members[1].String(), obj{"leftAt": "2026-03-02"}, 200, nil)
+	for {
+		if _, _, err := conn.Read(ctx); err != nil {
+			if status := websocket.CloseStatus(err); status != websocket.StatusPolicyViolation {
+				t.Errorf("after moving out: status = %d, err = %v", status, err)
+			}
+			break
+		}
+	}
 }

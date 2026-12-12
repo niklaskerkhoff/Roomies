@@ -28,6 +28,7 @@ type Server struct {
 	hub    *realtime.Hub
 	notify *notify.Service
 	now    func() time.Time
+	ping   time.Duration
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
@@ -39,16 +40,21 @@ type Deps struct {
 	Hub    *realtime.Hub    // optional, to shut it down from outside
 	Notify *notify.Service  // defaults to a service that sends nothing
 	Now    func() time.Time // defaults to time.Now
+	// PingInterval is how often WebSocket clients are checked, 30 seconds by default.
+	PingInterval time.Duration
 }
 
 // New creates the API server.
 func New(d Deps) *Server {
-	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, notify: d.Notify, now: d.Now}
+	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, notify: d.Notify, now: d.Now, ping: d.PingInterval}
 	if s.hub == nil {
 		s.hub = &realtime.Hub{}
 	}
 	if s.notify == nil {
 		s.notify = notify.NewService(d.Store, notify.Disabled{})
+	}
+	if s.ping == 0 {
+		s.ping = 30 * time.Second
 	}
 	if s.now == nil {
 		s.now = time.Now
