@@ -1,0 +1,28 @@
+# secrets / local config
+.env
+.env.*
+!.env.example
+
+# node
+node_modules/
+.pnpm-store/
+*.tsbuildinfo
+apps/web/dist/
+apps/web/dev-dist/
+coverage/
+playwright-report/
+test-results/
+
+# go
+backend/tmp/
+backend/bin/
+backend/internal/web/dist/*
+!backend/internal/web/dist/.gitkeep
+
+# external (paid) asset packs must never be committed
+/assets-external/
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/

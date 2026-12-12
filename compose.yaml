@@ -1,0 +1,46 @@
+# Production-like stack: one app container plus Postgres.
+name: roomies
+
+services:
+  app:
+    image: ${APP_IMAGE:-roomies:latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      APP_ENV: production
+      LISTEN_ADDR: ":8080"
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      DATABASE_URL: ${DATABASE_URL:-postgres://roomies:roomies@db:5432/roomies?sslmode=disable}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+      ASSET_DIR: /assets-external
+    volumes:
+      # /dev/null is not a directory, so the server falls back to the built-in sprites.
+      - ${ASSET_DIR:-/dev/null}:/assets-external:ro
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: roomies
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roomies}
+      POSTGRES_DB: roomies
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roomies -d roomies"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+**/node_modules
+**/dist
+!backend/internal/web/dist/.gitkeep
+**/dev-dist
+**/test-results
+**/playwright-report
+backend/tmp
+docs
+assets-external

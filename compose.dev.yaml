@@ -1,0 +1,85 @@
+# Development stack with hot reload. Use it through the Makefile.
+name: roomies-dev
+
+x-go-volumes: &go-volumes
+  - ./backend:/src
+  - go-mod:/go/pkg/mod
+  - go-build:/root/.cache/go-build
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: roomies
+      POSTGRES_PASSWORD: roomies
+      POSTGRES_DB: roomies
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roomies -d roomies"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: { context: ., dockerfile: docker/Dockerfile.dev, target: backend }
+    command: air
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      LISTEN_ADDR: ":8080"
+      APP_BASE_URL: http://localhost:${WEB_PORT:-5173}
+      DATABASE_URL: postgres://roomies:roomies@db:5432/roomies?sslmode=disable
+      SESSION_SECRET: dev-only-secret
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+    volumes: *go-volumes
+
+  web:
+    build: { context: ., dockerfile: docker/Dockerfile.dev, target: web }
+    command: sh -c "pnpm install --frozen-lockfile && pnpm --filter @roomies/web dev"
+    depends_on: [backend]
+    environment:
+      API_PROXY_TARGET: http://backend:8080
+    ports:
+      - "${WEB_PORT:-5173}:5173"
+    volumes:
+      - .:/app
+      - ${ASSET_DIR:-/dev/null}:/assets-external:ro
+
+  # --- one-off tool containers -------------------------------------------------
+  gen:
+    profiles: [tools]
+    build: { context: ., dockerfile: docker/Dockerfile.dev, target: gen }
+    volumes:
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+
+  go-tools:
+    profiles: [tools]
+    build: { context: ., dockerfile: docker/Dockerfile.dev, target: go-tools }
+    environment:
+      # testcontainers talks to the host's Docker daemon through the mounted socket
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./backend:/src
+      - go-mod:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  web-tools:
+    profiles: [tools]
+    build: { context: ., dockerfile: docker/Dockerfile.dev, target: web }
+    volumes: [".:/app"]
+
+volumes:
+  db-data:
+  go-mod:
+  go-build:
