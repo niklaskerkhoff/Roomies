@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CharacterSprite } from '../sprites/CharacterSprite'
 import { formatDay } from '../ui/format'
+import { NotificationsPanel } from './NotificationsPanel'
 import { PausedTasksPanel } from './PausedTasksPanel'
 import { RoomsPanel } from './RoomsPanel'
 import { Button, ButtonLink, ErrorNote, Field, Input, Page, Panel, QueryView, Select } from '../ui'
@@ -140,6 +141,7 @@ export function SettingsPage() {
         {me && <NameForm key={me.user.displayName} label={t('auth.name')} value={me.user.displayName} maxLength={40} mutation={updateMe} />}
         <ButtonLink to="/character">{t('character.title')}</ButtonLink>
       </Panel>
+      <NotificationsPanel />
       {me && me.households.length > 1 && (
         <Panel title={t('settings.switchHousehold')}>
           <Select aria-label={t('settings.switchHousehold')} value={current?.id} onChange={(e) => select(e.target.value)}>

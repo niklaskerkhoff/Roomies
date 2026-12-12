@@ -12,7 +12,7 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'autoUpdate',
-      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,json}'] },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png}'], globIgnores: ['pixel/**'] },
       manifest: {
         name: 'Roomies',
         short_name: 'Roomies',

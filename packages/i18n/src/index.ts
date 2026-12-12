@@ -16,3 +16,5 @@ export function createI18n(configure: (instance: i18n) => i18n = (i) => i): i18n
   })
   return instance
 }
+
+export * from './notification'

@@ -1,6 +1,7 @@
 import { unwrap } from '@roomies/api'
 import type { CharacterConfig } from '@roomies/scene'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createContext, createElement, useContext, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { useCore } from '../context'
 import { queryKeys } from '../queryKeys'
@@ -19,11 +20,21 @@ export function useSelectHousehold(): (id: string) => void {
   return useStore(useCore().preferences, (s) => s.setHouseholdId)
 }
 
-/** Id of the current household. Only valid on screens behind the household guard. */
+const HouseholdContext = createContext<string | null>(null)
+
+/**
+ * Fixes the household for the screens below. They do not read it from the session
+ * directly, because that vanishes on logout while they are still mounted.
+ */
+export function HouseholdScope({ id, children }: { id: string; children: ReactNode }) {
+  return createElement(HouseholdContext.Provider, { value: id }, children)
+}
+
+/** Id of the household of the surrounding HouseholdScope. */
 export function useHouseholdId(): string {
-  const household = useCurrentHousehold()
-  if (!household) throw new Error('no current household')
-  return household.id
+  const id = useContext(HouseholdContext)
+  if (!id) throw new Error('HouseholdScope is missing')
+  return id
 }
 
 /** Invalidates everything that belongs to the current household. */

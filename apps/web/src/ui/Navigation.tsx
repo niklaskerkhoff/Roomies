@@ -1,4 +1,4 @@
-import { useRealtime } from '@roomies/core'
+import { useOnline, usePushSync, useRealtime } from '@roomies/core'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router'
 import { ToastHost } from './Toast'
@@ -15,8 +15,11 @@ const ITEMS = [
 export function Layout() {
   const { t } = useTranslation()
   useRealtime()
+  usePushSync()
+  const online = useOnline()
   return (
     <>
+      {!online && <p className="offline" role="status">{t('offline.banner')}</p>}
       <Outlet />
       <ToastHost />
       <nav className="bottom-nav" aria-label={t('nav.label')}>

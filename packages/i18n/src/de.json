@@ -294,5 +294,65 @@
     "active": "Im Angebot",
     "deleteConfirm": "Wirklich löschen? Gekaufte Gutscheine bleiben gültig.",
     "ledger": "Verlauf"
+  },
+  "push": {
+    "task_due": {
+      "title": "Du bist dran: {{task}}",
+      "body": "Heute fällig."
+    },
+    "task_overdue": {
+      "title": "Überfällig: {{task}}",
+      "body_one": "Seit gestern.",
+      "body_other": "Seit {{count}} Tagen."
+    },
+    "task_taken_over": {
+      "title": "{{member}} war für dich fleißig",
+      "body": "„{{task}}“ ist erledigt."
+    },
+    "voucher_redeemed": {
+      "title": "{{member}} wünscht sich einen Gefallen",
+      "body": "„{{voucher}}“ – wer übernimmt das?"
+    },
+    "voucher_fulfilled": {
+      "title": "Dein Gutschein wurde erfüllt",
+      "body": "{{member}} hat „{{voucher}}“ erledigt."
+    },
+    "other": {
+      "title": "Roomies",
+      "body": "Es gibt etwas Neues in deiner WG."
+    }
+  },
+  "notifications": {
+    "title": "Benachrichtigungen",
+    "device": "Auf diesem Gerät benachrichtigen",
+    "types": "Wann? (gilt für alle deine Geräte)",
+    "type": {
+      "task_due": "Meine Aufgabe ist heute fällig",
+      "task_overdue": "Meine Aufgabe ist überfällig",
+      "task_taken_over": "Jemand hat meine Aufgabe erledigt",
+      "voucher_redeemed": "Jemand wünscht sich einen Gefallen",
+      "voucher_fulfilled": "Mein Gutschein wurde erfüllt"
+    },
+    "status": {
+      "unsupported": "Dieser Browser kann hier keine Benachrichtigungen empfangen. Auf dem iPhone geht es, sobald die App auf dem Home-Bildschirm liegt.",
+      "denied": "Benachrichtigungen sind blockiert. Du kannst sie in den Einstellungen deines Browsers wieder erlauben.",
+      "unavailable": "Auf diesem Server sind keine Benachrichtigungen eingerichtet."
+    }
+  },
+  "install": {
+    "title": "Roomies als App",
+    "text": "Leg Roomies auf deinen Home-Bildschirm, dann ist die WG nur einen Tipp entfernt.",
+    "ios": "Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Danach gehen auch Benachrichtigungen.",
+    "action": "Installieren",
+    "dismiss": "Nicht jetzt"
+  },
+  "offline": {
+    "banner": "Offline – Änderungen werden gesendet, sobald du wieder Netz hast.",
+    "start": "Du bist offline. Sobald du wieder Netz hast, geht es weiter."
+  },
+  "crash": {
+    "title": "Ups!",
+    "text": "Da ist etwas kaputtgegangen.",
+    "reload": "Neu laden"
   }
 }

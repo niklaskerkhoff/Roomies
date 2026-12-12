@@ -2,6 +2,7 @@ import { groupTasksByUrgency, useCurrentHousehold, useMe, useMyMember, useMyTask
 import { useTranslation } from 'react-i18next'
 import { CharacterSprite } from '../sprites/CharacterSprite'
 import { TaskList } from '../tasks/TaskCard'
+import { InstallHint } from '../ui/InstallHint'
 import { ButtonLink, Empty, Page, Panel, QueryView } from '../ui'
 
 export function HomePage() {
@@ -21,6 +22,7 @@ export function HomePage() {
         <CharacterSprite config={me?.character ?? null} animation={urgent > 0 ? 'clean' : 'idle.down'} scale={5} />
         <p className="speech">{t('home.hello', { name })} {tasks.data && t(mood, { count: urgent })}</p>
       </div>
+      <InstallHint />
       <QueryView query={tasks}>
         {({ mine, open, others }) => (
           <>

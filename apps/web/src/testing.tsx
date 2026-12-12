@@ -1,4 +1,4 @@
-import { CoreProvider, createApiClient, createQueryClient } from '@roomies/core'
+import { CoreProvider, createApiClient, createQueryClient, type PushAdapter } from '@roomies/core'
 import { createI18n } from '@roomies/i18n'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
@@ -16,7 +16,7 @@ export interface RecordedRequest { route: string; body: unknown }
  * Renders with all providers against a fake API. `routes` maps "METHOD /path" (below /api/v1)
  * to a response body; unknown routes answer 401 like a request without a session.
  */
-export function renderApp(ui: ReactNode, { path = '/', routes = {} }: { path?: string; routes?: Routes } = {}) {
+export function renderApp(ui: ReactNode, { path = '/', routes = {}, push }: { path?: string; routes?: Routes; push?: PushAdapter } = {}) {
   const requests: RecordedRequest[] = []
   const fetch = async (request: Request) => {
     const route = `${request.method} ${new URL(request.url).pathname.replace('/api/v1', '')}`
@@ -28,6 +28,7 @@ export function renderApp(ui: ReactNode, { path = '/', routes = {} }: { path?: s
   }
   const storage = new Map<string, string>()
   const services = {
+    push,
     api: createApiClient({ baseUrl: 'http://api.test', fetch }),
     storage: {
       getItem: (k: string) => storage.get(k) ?? null,

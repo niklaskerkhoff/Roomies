@@ -39,10 +39,20 @@ export function useRegister() {
 }
 
 export function useLogout() {
-  const { api, preferences } = useCore()
+  const { api, preferences, push } = useCore()
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () => unwrap(api.POST('/api/v1/auth/logout')),
+    mutationFn: async () => {
+      // The next person on this device must not get notifications for this one.
+      try {
+        const device = await push?.current()
+        if (device) await unwrap(api.DELETE('/api/v1/push/subscriptions', { body: { endpoint: device.endpoint } }))
+        await push?.unsubscribe()
+      } catch {
+        // never keep anyone from logging out
+      }
+      await unwrap(api.POST('/api/v1/auth/logout'))
+    },
     onSuccess: () => {
       preferences.getState().setHouseholdId(null)
       client.setQueryData(queryKeys.me, null)

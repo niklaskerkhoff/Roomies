@@ -9,17 +9,22 @@ import { createRoot } from 'react-dom/client'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { BrowserRouter } from 'react-router'
 import { registerSW } from 'virtual:pwa-register'
+import { webPush } from './adapters/push'
 import { webStorage } from './adapters/storage'
 import { App } from './App'
+import { ErrorBoundary } from './ui/ErrorBoundary'
+import { watchInstallPrompt } from './install'
 import { loadSprites } from './sprites/assets'
 
 registerSW({ immediate: true })
+watchInstallPrompt()
 
 const i18n = createI18n((i) => i.use(initReactI18next))
 const queryClient = createQueryClient()
 const services = {
   api: createApiClient(),
   storage: webStorage,
+  push: webPush,
   realtimeUrl: (householdId: string) => `${location.origin.replace(/^http/, 'ws')}/api/v1/ws?household=${householdId}`,
 }
 
@@ -30,9 +35,11 @@ createRoot(document.getElementById('root')!).render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
         <CoreProvider services={services}>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
+          <ErrorBoundary>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </ErrorBoundary>
         </CoreProvider>
       </QueryClientProvider>
     </I18nextProvider>

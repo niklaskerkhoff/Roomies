@@ -1,12 +1,14 @@
 import type { ApiClient } from '@roomies/api'
 import { createContext, createElement, useContext, useState, type ReactNode } from 'react'
-import { systemClock, type ClockAdapter, type StorageAdapter } from './adapters'
+import { systemClock, type ClockAdapter, type PushAdapter, type StorageAdapter } from './adapters'
 import { createPreferences, type PreferencesStore } from './preferences'
 
 export interface CoreServices {
   api: ApiClient
   storage: StorageAdapter
   clock: ClockAdapter
+  /** Missing on platforms without notifications. */
+  push?: PushAdapter
   /** WebSocket URL for the events of a household; without it there are no live updates. */
   realtimeUrl?: (householdId: string) => string
 }
