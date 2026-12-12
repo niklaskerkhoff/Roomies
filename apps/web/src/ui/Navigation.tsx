@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router'
+import { ToastHost } from './Toast'
 
 const ITEMS = [
   { to: '/', icon: '⌂', key: 'nav.home' },
+  { to: '/flat', icon: '▦', key: 'nav.flat' },
   { to: '/more', icon: '≡', key: 'nav.more' },
 ] as const
 
@@ -12,6 +14,7 @@ export function Layout() {
   return (
     <>
       <Outlet />
+      <ToastHost />
       <nav className="bottom-nav" aria-label={t('nav.label')}>
         {ITEMS.map(({ to, icon, key }) => (
           <NavLink key={to} to={to} end={to === '/'}>

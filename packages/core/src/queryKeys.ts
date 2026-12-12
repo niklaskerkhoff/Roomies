@@ -4,4 +4,8 @@ export const queryKeys = {
   invite: (token: string) => ['invite', token] as const,
   household: (hid: string) => ['household', hid] as const,
   overview: (hid: string) => ['household', hid, 'overview'] as const,
+  tasks: (hid: string) => ['household', hid, 'tasks'] as const,
+  absences: (hid: string) => ['household', hid, 'absences'] as const,
+  completions: (hid: string) => ['household', hid, 'completions'] as const,
+  stats: (hid: string) => ['household', hid, 'stats'] as const,
 }

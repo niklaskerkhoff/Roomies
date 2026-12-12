@@ -23,7 +23,7 @@ export async function loadSprites(): Promise<void> {
   for (const [key, sprite] of Object.entries(manifest.sprites)) {
     if (!sprite.slice) continue
     const name = `--${key.replaceAll('.', '-')}`
-    document.documentElement.style.setProperty(name, `url("${sheetUrl(sprite.sheet)}") ${sprite.slice} fill`)
+    document.documentElement.style.setProperty(name, `url("${sheetUrl(sprite.sheet)}") ${sprite.slice}`)
   }
 }
 

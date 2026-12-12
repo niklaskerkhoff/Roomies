@@ -6,6 +6,8 @@ export function MorePage() {
   return (
     <Page title={t('nav.more')}>
       <nav className="menu">
+        <ButtonLink to="/absences">{t('absences.title')}</ButtonLink>
+        <ButtonLink to="/stats">{t('stats.title')}</ButtonLink>
         <ButtonLink to="/settings">{t('settings.title')}</ButtonLink>
       </nav>
     </Page>

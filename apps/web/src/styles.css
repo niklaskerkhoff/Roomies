@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Jersey Digits';
+  src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2');
+  font-weight: 400 600;
+  unicode-range: U+30-39;
+  size-adjust: 125%;
+}
+
 :root {
   --bg: #3c3a5c;
   --bg-deep: #2b2943;
@@ -10,17 +18,22 @@
   --yellow: #f2b84b;
   --nav-height: 64px;
   color-scheme: light;
-  font-family: 'Pixelify Sans', ui-monospace, monospace;
-  font-size: 18px;
-  line-height: 1.35;
+  /* Pixelify Sans is for headings only: its digits are hard to tell from letters. */
+  --display: 'Jersey Digits', 'Pixelify Sans', ui-monospace, monospace;
+  font-family: 'Jersey 10', ui-monospace, monospace;
+  font-size: 22px;
+  line-height: 1.15;
+  font-synthesis: none;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--paper); min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
-h1 { font-size: 1.6rem; font-weight: 600; }
-h2 { font-size: 1.2rem; font-weight: 600; }
+h1, h2 { font-family: var(--display); font-weight: 600; }
+h1 { font-size: 1.3rem; }
+h2 { font-size: 1rem; }
+h3 { font-size: 1rem; }
 a { color: inherit; }
 small { font-size: 0.85rem; color: var(--ink-soft); }
 img, canvas { image-rendering: pixelated; }
@@ -32,30 +45,32 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .panel, .button, .input {
   border: 8px solid var(--ink);
   border-image: var(--frame) / 8px / 0 stretch;
-  background: none;
+  image-rendering: pixelated;
+  /* Reaches below the frame, so that no seam shows between border and content. */
+  background: linear-gradient(var(--fill), var(--fill)) center / calc(100% - 4px) calc(100% - 4px) no-repeat border-box;
 }
 .panel {
   --frame: var(--ui-panel, none);
-  background: var(--paper); background-clip: padding-box;
+  --fill: var(--paper);
   color: var(--ink); padding: 0.5rem 0.6rem; display: grid; gap: 0.6rem;
 }
 .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 
 .button {
-  --frame: var(--ui-button, none);
+  --frame: var(--ui-button, none); --fill: #f2b84b;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
   min-height: 48px; min-width: 48px; padding: 0 0.6rem;
   color: var(--ink); text-decoration: none; text-align: center; font-weight: 600; cursor: pointer; touch-action: manipulation;
 }
-.button-primary { --frame: var(--ui-button-primary, none); color: #fff; }
-.button-danger { --frame: var(--ui-button-danger, none); color: #fff; }
-.button-quiet { --frame: var(--ui-button-quiet, none); }
+.button-primary { --frame: var(--ui-button-primary, none); --fill: #5a9e5a; color: #fff; }
+.button-danger { --frame: var(--ui-button-danger, none); --fill: #d9583b; color: #fff; }
+.button-quiet { --frame: var(--ui-button-quiet, none); --fill: #e9d8b8; }
 .button:active:not(:disabled) { transform: translateY(2px); }
 .button:disabled { opacity: 0.55; cursor: default; }
 .button-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .button-row > .button { flex: 1; }
 
-.input { --frame: var(--ui-input, none); width: 100%; min-height: 48px; padding: 0 0.3rem; color: var(--ink); border-radius: 0; appearance: none; }
+.input { --frame: var(--ui-input, none); --fill: #fffdf5; width: 100%; min-height: 48px; padding: 0 0.3rem; color: var(--ink); border-radius: 0; appearance: none; }
 select.input { width: auto; max-width: 100%; }
 textarea.input { padding-block: 0.3rem; resize: vertical; }
 .field { display: grid; gap: 0.2rem; }
@@ -85,6 +100,41 @@ form { display: grid; gap: 0.7rem; }
 .list { display: grid; }
 .list > li { padding: 0.6rem 0; border-top: 3px dotted #d9c396; display: grid; gap: 0.5rem; }
 .list > li:first-child { border-top: 0; }
+
+/* tasks */
+.task-link { text-decoration: none; padding: 0.2rem 0; }
+.due-overdue { color: var(--red); font-weight: 600; }
+.due-today { color: #8a5200; font-weight: 600; }
+.facts { margin: 0; display: grid; gap: 0.3rem; }
+.facts > div { display: flex; justify-content: space-between; gap: 1rem; }
+.facts dt { color: var(--ink-soft); }
+.facts dd { margin: 0; text-align: right; }
+.prose { white-space: pre-line; overflow-wrap: anywhere; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; font-weight: 600; }
+.room-row { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 0.6rem; text-decoration: none; min-height: 48px; align-items: center; }
+.room-row .meter { grid-column: 1 / -1; }
+.meter { height: 16px; border: 3px solid var(--ink); background: #c9b28a; }
+.meter span { display: block; height: 100%; background: #5a9e5a; box-shadow: inset 0 3px 0 rgb(255 255 255 / 30%); }
+
+/* charts */
+.bars { display: grid; gap: 0.45rem; }
+.bars li { display: grid; grid-template-columns: 5rem 1fr 3.6rem; gap: 0.5rem; align-items: center; font-size: 0.95rem; }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-value { text-align: right; white-space: nowrap; }
+.bar-track { position: relative; height: 14px; }
+.bar-zero::after { content: ''; position: absolute; left: calc(50% - 1px); top: -3px; bottom: -3px; width: 2px; background: var(--ink-soft); }
+.bar { position: absolute; inset-block: 0; min-width: 2px; }
+.bar-amount { left: 0; background: #1f78b0; }
+.bar-ahead { background: #1f78b0; }
+.bar-behind { background: #c9602b; }
+.bar-even { min-width: 0; }
+.chart-group { display: grid; gap: 0.3rem; padding-top: 0.4rem; border-top: 3px dotted #d9c396; }
+.chart-group h3 { font-size: 1rem; }
+
+/* toast */
+.toast-host { position: fixed; inset: auto 0 calc(var(--nav-height) + 0.8rem + env(safe-area-inset-bottom)); z-index: 20; display: grid; justify-items: center; padding: 0 0.8rem; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 0.8rem; width: 100%; max-width: 32rem; padding: 0.4rem 0.4rem 0.4rem 0.8rem; background: var(--bg-deep); color: var(--paper); box-shadow: 0 0 0 4px var(--ink), 0 0 0 7px var(--paper); }
 
 /* states */
 .error-note { color: var(--red); font-weight: 600; }

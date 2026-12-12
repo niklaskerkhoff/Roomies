@@ -33,7 +33,7 @@ describe('entry points', () => {
     const { requests } = renderApp(<App />, {
       routes: {
         'GET /me': { user, households: [{ ...mine, hasCharacter: false }] },
-        'GET /households/h1': { id: 'h1', name: 'Villa', timezone: 'Europe/Berlin', today: '2026-03-02', members: [] },
+        'GET /households/h1': { id: 'h1', name: 'Villa', timezone: 'Europe/Berlin', today: '2026-03-02', members: [], rooms: [] },
         'PUT /households/h1/members/m1/character': {},
       },
     })

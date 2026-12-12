@@ -6,6 +6,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CharacterSprite } from '../sprites/CharacterSprite'
 import { formatDay } from '../ui/format'
+import { PausedTasksPanel } from './PausedTasksPanel'
+import { RoomsPanel } from './RoomsPanel'
 import { Button, ButtonLink, ErrorNote, Field, Input, Page, Panel, QueryView, Select } from '../ui'
 
 /** Text field with its own save button. */
@@ -118,6 +120,8 @@ function HouseholdPanels({ household }: { household: Household }) {
         </ul>
       </Panel>
       {isAdmin && <InvitePanel />}
+      {isAdmin && <RoomsPanel rooms={household.rooms} />}
+      {isAdmin && <PausedTasksPanel />}
     </>
   )
 }

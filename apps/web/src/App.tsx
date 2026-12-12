@@ -2,10 +2,16 @@ import { useCurrentHousehold, useMe } from '@roomies/core'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes } from 'react-router'
 import { JoinPage, LoginPage, RegisterPage } from './pages/AuthPages'
+import { AbsencesPage } from './pages/AbsencesPage'
 import { CharacterPage } from './pages/CharacterPage'
+import { FlatPage } from './pages/FlatPage'
 import { HomePage } from './pages/HomePage'
 import { MorePage } from './pages/MorePage'
+import { RoomPage } from './pages/RoomPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { StatsPage } from './pages/StatsPage'
+import { TaskEditorPage } from './pages/TaskEditorPage'
+import { TaskPage } from './pages/TaskPage'
 import { WelcomePage } from './pages/WelcomePage'
 import { Button, ErrorNote } from './ui'
 import { Layout } from './ui/Navigation'
@@ -46,6 +52,13 @@ export function App() {
       <Route path="/character" element={<CharacterPage />} />
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/tasks/new" element={<TaskEditorPage />} />
+        <Route path="/tasks/:id" element={<TaskPage />} />
+        <Route path="/tasks/:id/edit" element={<TaskEditorPage />} />
+        <Route path="/flat" element={<FlatPage />} />
+        <Route path="/rooms/:id" element={<RoomPage />} />
+        <Route path="/absences" element={<AbsencesPage />} />
+        <Route path="/stats" element={<StatsPage />} />
         <Route path="/more" element={<MorePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
