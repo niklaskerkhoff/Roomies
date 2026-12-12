@@ -36,6 +36,11 @@ type Completion struct {
 	UndoneAt             *time.Time
 }
 
+type DisabledNotification struct {
+	UserID uuid.UUID
+	Type   string
+}
+
 type Household struct {
 	ID        uuid.UUID
 	Name      string
@@ -64,6 +69,13 @@ type Membership struct {
 	CreatedAt   time.Time
 }
 
+type NotificationLog struct {
+	UserID    uuid.UUID
+	Type      string
+	DedupeKey string
+	SentAt    time.Time
+}
+
 type PointsLedger struct {
 	ID           uuid.UUID
 	HouseholdID  uuid.UUID
@@ -72,6 +84,15 @@ type PointsLedger struct {
 	Reason       string
 	RefID        *uuid.UUID
 	CreatedAt    time.Time
+}
+
+type PushSubscription struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Kind      string
+	Endpoint  string
+	Payload   []byte
+	CreatedAt time.Time
 }
 
 type Room struct {

@@ -274,6 +274,7 @@ func (s *Server) moveVoucher(ctx context.Context, householdID, voucherID uuid.UU
 		return api.Voucher{}, err
 	}
 	s.hub.Publish(householdID, realtime.VoucherChanged, v.ID)
+	s.notify.VoucherChanged(a.household, v, a.now)
 	if booked {
 		s.hub.Publish(householdID, realtime.PointsChanged, a.member.ID)
 	}

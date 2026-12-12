@@ -1,6 +1,6 @@
 // Command server runs the Roomies API and serves the PWA.
 //
-// Subcommands: serve (default), healthcheck, seed.
+// Subcommands: serve (default), healthcheck, seed, gen-vapid.
 package main
 
 import (
@@ -19,6 +19,7 @@ import (
 
 	"roomies/internal/config"
 	httpapi "roomies/internal/http"
+	"roomies/internal/notify"
 	"roomies/internal/realtime"
 	"roomies/internal/seed"
 	"roomies/internal/store"
@@ -40,6 +41,8 @@ func main() {
 		err = healthcheck(ctx)
 	case "seed":
 		err = runSeed(ctx)
+	case "gen-vapid":
+		err = genVAPID()
 	default:
 		err = fmt.Errorf("unknown command %q", cmd)
 	}
@@ -67,10 +70,22 @@ func serve(ctx context.Context) error {
 		return err
 	}
 
+	var notifier notify.Notifier = notify.Disabled{}
+	if cfg.VAPIDPublicKey != "" {
+		notifier = notify.NewWebPush(st, notify.VAPID{PublicKey: cfg.VAPIDPublicKey, PrivateKey: cfg.VAPIDPrivateKey, Subject: cfg.VAPIDSubject})
+	} else {
+		slog.Warn("push notifications are disabled, VAPID keys are missing")
+	}
+	notifications := notify.NewService(st, notifier)
+	defer notifications.Wait()
+	if cfg.VAPIDPublicKey != "" {
+		go notifications.Run(ctx)
+	}
+
 	hub := &realtime.Hub{}
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Hub: hub}).Handler(),
+		Handler:           httpapi.New(httpapi.Deps{Config: cfg, Store: st, Hub: hub, Notify: notifications}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
@@ -90,6 +105,16 @@ func serve(ctx context.Context) error {
 	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
+	return nil
+}
+
+// genVAPID prints a new key pair in .env format.
+func genVAPID() error {
+	public, private, err := notify.GenerateVAPIDKeys()
+	if err != nil {
+		return err
+	}
+	fmt.Printf("VAPID_PUBLIC_KEY=%s\nVAPID_PRIVATE_KEY=%s\n", public, private)
 	return nil
 }
 

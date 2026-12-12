@@ -17,7 +17,9 @@ import (
 	"roomies/internal/config"
 	httpapi "roomies/internal/http"
 	"roomies/internal/http/api"
+	"roomies/internal/notify"
 	"roomies/internal/store"
+	"roomies/internal/store/db"
 	"roomies/internal/testdb"
 )
 
@@ -28,23 +30,32 @@ func TestMain(m *testing.M) {
 
 // env is an API server on a fresh database with a controllable clock.
 type env struct {
-	t     *testing.T
-	store *store.Store
-	h     http.Handler
-	now   time.Time
+	t      *testing.T
+	store  *store.Store
+	h      http.Handler
+	now    time.Time
+	inbox  *inbox
+	notify *notify.Service
 }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	t.Parallel()
 	base, _ := url.Parse("https://wg.example.com")
-	e := &env{t: t, store: testdb.New(t), now: time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC)}
+	e := &env{t: t, store: testdb.New(t), now: time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC), inbox: &inbox{}}
+	e.notify = notify.NewService(e.store, e.inbox)
+	t.Cleanup(e.notify.Wait)
 	e.h = httpapi.New(httpapi.Deps{
 		Config: config.Config{BaseURL: base, SessionSecret: "test"},
 		Store:  e.store,
+		Notify: e.notify,
 		Now:    func() time.Time { return e.now },
 	}).Handler()
 	return e
+}
+
+func listPush(user uuid.UUID) db.ListPushSubscriptionsParams {
+	return db.ListPushSubscriptionsParams{UserID: user, Kind: notify.KindWebPush}
 }
 
 func (e *env) advanceDays(n int) { e.now = e.now.AddDate(0, 0, n) }

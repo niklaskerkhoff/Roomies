@@ -12,6 +12,7 @@ import (
 	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
+	"roomies/internal/notify"
 	"roomies/internal/realtime"
 	"roomies/internal/store"
 	"roomies/internal/web"
@@ -25,6 +26,7 @@ type Server struct {
 	store  *store.Store
 	tokens auth.Tokens
 	hub    *realtime.Hub
+	notify *notify.Service
 	now    func() time.Time
 }
 
@@ -35,14 +37,18 @@ type Deps struct {
 	Config config.Config
 	Store  *store.Store
 	Hub    *realtime.Hub    // optional, to shut it down from outside
+	Notify *notify.Service  // defaults to a service that sends nothing
 	Now    func() time.Time // defaults to time.Now
 }
 
 // New creates the API server.
 func New(d Deps) *Server {
-	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, now: d.Now}
+	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, notify: d.Notify, now: d.Now}
 	if s.hub == nil {
 		s.hub = &realtime.Hub{}
+	}
+	if s.notify == nil {
+		s.notify = notify.NewService(d.Store, notify.Disabled{})
 	}
 	if s.now == nil {
 		s.now = time.Now

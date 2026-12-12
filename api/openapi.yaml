@@ -426,6 +426,47 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Voucher' } } } }
         default: { $ref: '#/components/responses/Problem' }
 
+  # --- notifications --------------------------------------------------------------
+  /api/v1/push/config:
+    get:
+      operationId: getPushConfig
+      tags: [push]
+      summary: Public key for subscribing to Web Push
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PushConfig' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/push/subscriptions:
+    post:
+      operationId: subscribePush
+      tags: [push]
+      summary: Register this device
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PushSubscription' } } } }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: unsubscribePush
+      tags: [push]
+      summary: Remove this device
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PushUnsubscribe' } } } }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/push/preferences:
+    get:
+      operationId: getNotificationPreferences
+      tags: [push]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferences' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: setNotificationPreferences
+      tags: [push]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferences' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferences' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
   # <paths>
 security:
   - cookie: []
@@ -861,4 +902,33 @@ components:
         redeemedAt: { type: [string, 'null'], format: date-time }
         fulfilledBy: { type: [string, 'null'], format: uuid }
         fulfilledAt: { type: [string, 'null'], format: date-time }
+    # --- notifications ---
+    PushConfig:
+      type: object
+      required: [publicKey]
+      properties:
+        publicKey: { type: [string, 'null'], description: 'VAPID key, null if push is not configured on this server' }
+    PushSubscription:
+      type: object
+      required: [kind, endpoint, keys]
+      properties:
+        kind: { type: string, enum: [webpush] }
+        endpoint: { type: string, maxLength: 2000 }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string }
+            auth: { type: string }
+    PushUnsubscribe:
+      type: object
+      required: [endpoint]
+      properties:
+        endpoint: { type: string }
+    NotificationType: { type: string, enum: [task_due, task_overdue, task_taken_over, voucher_redeemed, voucher_fulfilled] }
+    NotificationPreferences:
+      type: object
+      required: [disabled]
+      properties:
+        disabled: { type: array, description: Everything else is enabled, items: { $ref: '#/components/schemas/NotificationType' } }
     # <schemas>

@@ -290,6 +290,9 @@ func (s *Server) CompleteTask(ctx context.Context, req api.CompleteTaskRequestOb
 		return nil, err
 	}
 	s.hub.Publish(req.Hid, realtime.TaskCompleted, req.Tid)
+	if task.Next != nil && *task.Next != a.member.ID { // they know if they entered it themselves
+		s.notify.TaskCompleted(a.household, completion, task.Title)
+	}
 	if completion.PointsAwarded != 0 {
 		s.hub.Publish(req.Hid, realtime.PointsChanged, doer.ID)
 	}
