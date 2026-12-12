@@ -15,8 +15,10 @@ import { App } from './App'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { watchInstallPrompt } from './install'
 import { loadSprites } from './sprites/assets'
+import { UpdatePrompt } from './ui/UpdatePrompt'
+import { watchUpdates } from './update'
 
-registerSW({ immediate: true })
+watchUpdates(registerSW)
 // Only changes are detected automatically, not a start without a connection.
 onlineManager.setOnline(navigator.onLine)
 watchInstallPrompt()
@@ -38,6 +40,7 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <CoreProvider services={services}>
           <ErrorBoundary>
+            <UpdatePrompt />
             <BrowserRouter>
               <App />
             </BrowserRouter>

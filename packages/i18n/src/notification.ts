@@ -6,6 +6,8 @@ export interface NotificationMessage {
   params: Record<string, string>
   url: string
   tag: string
+  /** Number of own tasks that are due or overdue, if the message is about one. */
+  dueTasks?: number
 }
 
 /** Translates a push message; unknown types of newer servers get a neutral text. */

@@ -399,6 +399,10 @@
     "banner": "Offline – Änderungen werden gesendet, sobald du wieder Netz hast.",
     "start": "Du bist offline. Sobald du wieder Netz hast, geht es weiter."
   },
+  "update": {
+    "available": "Neue Version verfügbar",
+    "reload": "Neu laden"
+  },
   "crash": {
     "title": "Ups!",
     "text": "Da ist etwas kaputtgegangen.",

@@ -48,6 +48,9 @@ func newHandler(dist, external fs.FS) http.Handler {
 		}
 		if isFile(dist, name) && name != "index.html" {
 			w.Header().Set("Cache-Control", cacheControl(name))
+			if path.Ext(name) == ".webmanifest" { // unknown to Go
+				w.Header().Set("Content-Type", "application/manifest+json")
+			}
 			http.ServeFileFS(w, r, dist, name)
 			return
 		}

@@ -57,6 +57,12 @@ export class Canvas {
     return this
   }
 
+  /** Fills everything, much faster than rect() for large canvases. */
+  fill(color) {
+    this.data.fill(Buffer.from(rgba(color)))
+    return this
+  }
+
   rect(x, y, w, h, color) {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.px(x + i, y + j, color)
     return this

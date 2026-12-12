@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+
 	"roomies/internal/schedule"
 	"roomies/internal/store/db"
 	"roomies/internal/tasks"
@@ -70,14 +72,21 @@ func (s *Service) checkHousehold(ctx context.Context, h db.Household, now time.T
 	if err != nil {
 		return err
 	}
+	due := map[uuid.UUID]int{}
+	isDue := func(t tasks.State) bool { return t.Next != nil && t.Due != nil && *t.Due <= snap.Today }
+	for _, t := range snap.Tasks {
+		if isDue(t) {
+			due[*t.Next]++
+		}
+	}
 	var errs []error
 	for _, t := range snap.Tasks {
-		if t.Next == nil || t.Due == nil || *t.Due > snap.Today {
+		if !isDue(t) {
 			continue
 		}
 		n := Notification{
 			Type: TaskDue, Params: map[string]string{"task": t.Title},
-			URL: appURL(h.ID, "/tasks/"+t.ID.String()), Tag: "task-" + t.ID.String(),
+			URL: appURL(h.ID, "/tasks/"+t.ID.String()), Tag: "task-" + t.ID.String(), DueTasks: due[*t.Next],
 		}
 		if t.Overdue {
 			n.Type = TaskOverdue

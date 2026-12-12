@@ -35,6 +35,9 @@ type Notification struct {
 	URL string `json:"url"`
 	// Tag identifies the subject; a newer notification replaces one with the same tag.
 	Tag string `json:"tag"`
+	// DueTasks is the number on the app icon: the tasks of the user in this household that
+	// are due or overdue. Only set for notifications about them.
+	DueTasks int `json:"dueTasks,omitempty"`
 }
 
 // Notifier delivers notifications to the devices of a user.

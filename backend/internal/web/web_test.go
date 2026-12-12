@@ -7,6 +7,18 @@ import (
 	"testing/fstest"
 )
 
+func TestManifestType(t *testing.T) {
+	h := newHandler(fstest.MapFS{"manifest.webmanifest": {Data: []byte("{}")}}, nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "http://x/manifest.webmanifest", nil))
+	if got := rec.Header().Get("Content-Type"); got != "application/manifest+json" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+		t.Errorf("Cache-Control = %q", got)
+	}
+}
+
 func TestHandler(t *testing.T) {
 	dist := fstest.MapFS{
 		"index.html":          {Data: []byte("<app>")},

@@ -2,21 +2,31 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { characters } from './characters.mjs'
-import { icon } from './icons.mjs'
+import { favicon, faviconSvg, icon, monochrome, shortcutShopping, shortcutTasks, splash } from './icons.mjs'
 import { rooms } from './rooms.mjs'
 import { ui } from './ui.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
-const write = (file, canvas) => {
+const writeFile = (file, content) => {
   const target = path.join(root, file)
   fs.mkdirSync(path.dirname(target), { recursive: true })
-  fs.writeFileSync(target, canvas.png())
+  fs.writeFileSync(target, content)
   console.log('wrote', file)
 }
+const write = (file, canvas) => writeFile(file, canvas.png())
 
 write('apps/web/public/icons/icon-192.png', icon(192, { padding: 0.08 }))
 write('apps/web/public/icons/icon-512.png', icon(512, { padding: 0.08 }))
 write('apps/web/public/icons/icon-maskable-512.png', icon(512, { padding: 0.2 }))
+write('apps/web/public/icons/icon-maskable-192.png', icon(192, { padding: 0.2 }))
+write('apps/web/public/icons/icon-monochrome-512.png', monochrome(512))
+write('apps/web/public/icons/shortcut-tasks-96.png', shortcutTasks(96))
+write('apps/web/public/icons/shortcut-shopping-96.png', shortcutShopping(96))
+writeFile('apps/web/public/favicon.ico', favicon([16, 32, 48]))
+writeFile('apps/web/public/favicon.svg', faviconSvg())
+for (const [width, height, ratio] of JSON.parse(fs.readFileSync(path.join(root, 'apps/web/splash.json'), 'utf8'))) {
+  write(`apps/web/public/splash/${width * ratio}x${height * ratio}.png`, splash(width * ratio, height * ratio))
+}
 write('apps/web/public/icons/apple-touch-icon.png', icon(180, { padding: 0.08 }))
 
 const manifest = { version: 1, sheets: {}, sprites: {} }
