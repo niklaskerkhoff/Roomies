@@ -18,7 +18,7 @@ export interface RecordedRequest { route: string; body: unknown }
 
 /**
  * Renders with all providers against a fake API. `routes` maps "METHOD /path" (below /api/v1)
- * to a response body; unknown routes answer 401 like a request without a session.
+ * to a response body or a promise of one; unknown routes answer 401 like a request without a session.
  */
 export function renderApp(ui: ReactNode, { path = '/', routes = {}, push }: { path?: string; routes?: Routes; push?: PushAdapter } = {}) {
   const requests: RecordedRequest[] = []
@@ -26,7 +26,7 @@ export function renderApp(ui: ReactNode, { path = '/', routes = {}, push }: { pa
     const route = `${request.method} ${new URL(request.url).pathname.replace('/api/v1', '')}`
     const text = await request.text()
     requests.push({ route, body: text ? JSON.parse(text) : undefined })
-    const body = route in routes ? routes[route] : new Problem(401, 'unauthenticated')
+    const body = route in routes ? await routes[route] : new Problem(401, 'unauthenticated')
     if (body instanceof Problem) {
       const { status, code, headers } = body
       return new Response(JSON.stringify({ type: 'about:blank', title: code, status, code }), { status, headers: { 'Content-Type': 'application/problem+json', ...headers } })

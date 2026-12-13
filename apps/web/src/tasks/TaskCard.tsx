@@ -33,17 +33,17 @@ export function useCompleteWithUndo() {
   const complete = useCompleteTask()
   const undo = useUndoCompletion()
   const show = useToast((s) => s.show)
+  // Not the callbacks of mutate(): they are dropped when the card disappears before the answer
+  // arrives, for example because the live update is faster. Errors are in `error`.
   const run = (task: Task, doerId?: string, onDone?: () => void) =>
-    complete.mutate({ taskId: task.id, doerId }, {
-      onSuccess: (completion) => {
-        onDone?.()
-        const earned = completion.pointsAwarded > 0 ? ` ★ +${completion.pointsAwarded}` : ''
-        show(t('tasks.completed', { title: task.title }) + earned, {
-          label: t('tasks.undo'),
-          run: () => undo.mutate(completion.id, { onError: () => show(t('tasks.undoFailed')) }),
-        })
-      },
-    })
+    void complete.mutateAsync({ taskId: task.id, doerId }).then((completion) => {
+      onDone?.()
+      const earned = completion.pointsAwarded > 0 ? ` ★ +${completion.pointsAwarded}` : ''
+      show(t('tasks.completed', { title: task.title }) + earned, {
+        label: t('tasks.undo'),
+        run: () => void undo.mutateAsync(completion.id).catch(() => show(t('tasks.undoFailed'))),
+      })
+    }, () => undefined)
   return { run, isPending: complete.isPending, error: complete.error }
 }
 
