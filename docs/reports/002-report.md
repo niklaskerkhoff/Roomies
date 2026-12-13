@@ -1,8 +1,10 @@
-# Report 002 – Production Readiness (interim)
+# Report 002 – Production Readiness
 
-**Status: M1–M8 are implemented on `handover/002-production-readiness`, the end-to-end check is missing.**
-The production image and `make e2e` did not run because the Docker disk is too full, see "Incident".
-That is why the branch is not merged into `develop` yet.
+| | |
+|---|---|
+| **Handover** | [002](../handovers/002-production-readiness.md) |
+| **Date** | 2026-12-13 |
+| **Status** | M1–M8 done and merged into `develop` |
 
 ## Done
 
@@ -15,36 +17,48 @@ That is why the branch is not merged into `develop` yet.
 | M5 | `TRUSTED_PROXIES`, rate limits in Postgres, account lock with backoff, waiting time in the UI |
 | M6 | CSP and other headers, server timeouts, `<NAME>_FILE`, minimum secret length, demo data behind the tag `dev`, govulncheck, `pnpm audit`, Dependabot, Trivy, check of the image environment |
 | M7 | `compose.yaml` with backup service and log rotation, `.env.example`, deployment runbook |
-| M8 | Complete manifest with shortcuts and screenshots, icons, favicons, iOS start screens, update prompt, app badge, security review, e2e tests (written, not run) |
+| M8 | Complete manifest with shortcuts and screenshots, icons, favicons, iOS start screens, update prompt, app badge, security review, e2e tests |
 
 ## Checked
 
-- `make test` (all Go packages, 112 Vitest tests), `make lint` and `make check-gen` pass on the final state.
-- `make audit` (after M6): nothing found, after the update to Go 1.27.5 (1.27.0 had 16 known vulnerabilities).
-- `make dev` starts the stack. Tasks and flat were viewed at 1280×800, the shop at 768×1024: not broken.
-- CSP (after M6): a production binary was opened in a browser on the main screens, no violations.
-- Backup and restore: dump of copied demo data, rows deleted, restored, counts identical. A dump from
-  1 November was deleted by the 14-day rule, one from 5 December was kept.
+| Check | Result |
+|---|---|
+| `make test`, `make lint`, `make check-gen`, `make audit` | pass on the final state (114 Vitest tests, all Go packages, no known vulnerabilities) |
+| Production image | builds, 17.7 MB, user 65532. Contains only the server and system files, no secrets |
+| `make check-image` | passes, and fails for an image with other variables |
+| App of `compose.yaml` (`read_only`, no capabilities) | starts, registration and `admin list-users` work, first backup written |
+| E2E, 13 tests | pass, also 130 of 130 in ten repetitions, see the note below |
+| CSP | no violation on 11 screens; the detector was checked with a forbidden script |
+| Manifest | Chromium reports no installability errors apart from the incognito mode of Playwright |
+| Backup and restore | counts identical after a restore, dumps older than 14 days are deleted |
+| Wide windows | tasks and flat at 1280×800, shop at 768×1024: not broken |
+
+**Note on the e2e runs:** the image was built once and passed the 12 tests that existed then. The later
+fixes (update prompt, undo offer) were tested with the same image, but with a server binary built on the host
+mounted into it. `roomies:latest` on this machine is therefore older than the code: run `make build`
+before using it.
 
 ## Not checked
 
-- **Production image:** not built since the changes to `docker/Dockerfile`, `.dockerignore` and
-  `compose.yaml` (`read_only`, dropped capabilities). So `make check-image` did not run either, and
-  "no secrets in the image" is not confirmed.
-- **`make e2e`:** neither the new tests nor the adapted old ones have ever run. They cover the account
-  flow, forgotten password, reset link from the CLI, locked login, CSP on the main screens, manifest,
-  service worker and Chromium's installability errors.
-- **Service worker:** update prompt and badge on push were only checked by unit tests of their parts
-  and the type checker.
-- **Installability** was not checked by hand. Notch and home-indicator areas were only handled in CSS,
-  not viewed on a device or simulator.
-- The workflows in `.github/` have not run.
+- The real install dialog (DevTools, Application panel) was not opened by hand.
+- Nothing was tried on a phone or simulator: notch, home indicator, iOS start screens, app badge, real push service.
+- The workflows in `.github/`, including Trivy, have not run.
+
+## Bugs found by the e2e tests
+
+- "Neu laden" did nothing on a page that was open since the very first visit. The library also reloaded
+  other tabs without asking.
+- The confirmation with "Rückgängig" was lost when the live update arrived before the answer of the
+  server (since handover 001, about 1 in 12 under load).
+- `make check-image` always succeeded on macOS because of a `grep` syntax error.
+- The push test asked Chromium for open notifications, which it closes at once in the container. It
+  now records what the service worker shows.
 
 ## Security review (ASVS level 1)
 
 | Area | Result |
 |---|---|
-| Secrets in the git history | none, only passwords of tests and the demo household |
+| Secrets | none in the git history (only passwords of tests and the demo household), none in the image |
 | Access control | `isolation_test.go` walks the spec: strangers get 403 on every household endpoint. New: a test that only 7 listed operations work without a session |
 | Handler tests | exist for all new endpoints |
 | Logging | route patterns instead of paths, so no tokens |
@@ -71,16 +85,18 @@ only, not at the one of the VM. The build was stopped; the `roomies` builder, it
 Playwright image were removed. No other container stopped, and none logged a full disk. The dev
 database recovered with its data.
 
-3.0 GB are free. Building and testing need more than that. Roomies itself could free about 2 GB: the
-images `roomies-dev-*` and the volumes `roomies-dev_go-build` and `roomies-dev_go-mod` of the old dev
-setup are unused. The unused build cache of the default builder takes 21 GB, but belongs to other projects.
+Afterwards the unused images `roomies-dev-*` and the volumes `roomies-dev_go-build` and `roomies-dev_go-mod`
+of the old dev setup were deleted with permission. 4.2 GB are free. `make e2e` in one go needs about
+4 GB, so with little space run the steps one after the other (Docker's free space, not the Mac's, counts):
 
-## Open
-
-1. Free space, then build the image and run the tests. With little space do it one after the other:
-   `make build check-image`, `make docker-clean`, and only then pull Playwright.
-2. Start the app container of `compose.yaml` once.
-3. `make docker-clean`, finish this report, merge with `--no-ff` into `develop`.
+```bash
+docker run --rm --entrypoint df postgres:17-alpine -h /
+make check-image e2e/.bin/server
+make docker-clean
+docker compose -f compose.e2e.yaml up --exit-code-from e2e --abort-on-container-exit
+docker compose -f compose.e2e.yaml down -v
+docker image rm mcr.microsoft.com/playwright:v1.66.0-noble
+```
 
 ## Decisions and deviations
 
@@ -97,7 +113,6 @@ setup are unused. The unused build cache of the default builder takes 21 GB, but
   because older Safari versions do not count it as `'self'`.
 - `make dev ARGS=-d` no longer exists. Go tests use the dev Postgres, `TEST_DATABASE_URL=` selects testcontainers.
 - Third-party GitHub actions are pinned to commits.
-
 - The e2e tests run the admin commands with the binary copied out of the image, because the image has no shell.
 - The e2e stack trusts `X-Forwarded-For` from localhost, so every test has its own address for the rate limits.
 - The push message carries the number of due tasks of one household; the open app shows the same.
@@ -105,7 +120,7 @@ setup are unused. The unused build cache of the default builder takes 21 GB, but
 ## Known issues
 
 - 5 registrations per hour and address can be too few when a whole flat signs up on the same Wi-Fi.
-- The volumes `roomies-dev_go-build` and `roomies-dev_go-mod` of the old dev setup are unused.
+- Requests that a browser cancels are logged as errors with status 500.
 
 ## Commands
 
