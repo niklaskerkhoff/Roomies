@@ -1,3 +1,5 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { expect } from '@playwright/test'
 import { foundHousehold, test } from './helpers'
 
@@ -9,6 +11,18 @@ test('shows translated push messages', async ({ page, context }) => {
   // `ready` comes while the worker is still activating; Chromium drops simulated messages until it is done.
   await expect.poll(() => worker.evaluate(() => (self as unknown as ServiceWorkerGlobalScope).registration.active?.state)).toBe('activated')
 
+  // Without a notification service, as in the container, Chromium closes notifications again at
+  // once. So record them instead of asking which ones are open.
+  await worker.evaluate(() => {
+    const scope = self as unknown as ServiceWorkerGlobalScope & { shown: string[] }
+    const show = scope.registration.showNotification.bind(scope.registration)
+    scope.shown = []
+    scope.registration.showNotification = async (title, options) => {
+      await show(title, options)
+      scope.shown.push(`${title} / ${options?.body}`)
+    }
+  })
+
   const cdp = await context.newCDPSession(page)
   const registration = new Promise<string>((resolve) => {
     cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => registrations[0] && resolve(registrations[0].registrationId))
@@ -19,8 +33,7 @@ test('shows translated push messages', async ({ page, context }) => {
     registrationId: await registration,
     data: JSON.stringify({ type: 'task_due', params: { task: 'Bad putzen' }, url: '/shopping', tag: 'task-1' }),
   })
-  const shown = () => worker.evaluate(async () =>
-    (await (self as unknown as ServiceWorkerGlobalScope).registration.getNotifications()).map((n) => `${n.title} / ${n.body}`))
+  const shown = () => worker.evaluate(() => (self as unknown as { shown: string[] }).shown)
   await expect.poll(shown).toEqual(['Du bist dran: Bad putzen / Heute fällig.'])
 })
 
@@ -83,4 +96,37 @@ test('can be installed', async ({ page, request }) => {
   const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
   // Contexts of Playwright count as incognito windows, where nothing can be installed.
   expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito')).toEqual([])
+})
+
+test('offers a new version and reloads only when asked to', async ({ page, baseURL }) => {
+  // A proxy in front of the app that can pretend that another version was deployed.
+  let version = ''
+  const proxy = createServer((req, res) => {
+    void fetch(baseURL! + req.url!).then(async (answer) => {
+      const headers = Object.fromEntries(['content-type', 'cache-control'].flatMap((h) => answer.headers.get(h) ? [[h, answer.headers.get(h)!]] : []))
+      const body = Buffer.from(await answer.arrayBuffer())
+      res.writeHead(answer.status, headers).end(req.url === '/sw.js' ? Buffer.concat([body, Buffer.from(version)]) : body)
+    })
+  })
+  await new Promise<void>((done) => proxy.listen(0, 'localhost', done))
+  try {
+    await page.goto(`http://localhost:${(proxy.address() as AddressInfo).port}/login`)
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await page.getByLabel('E-Mail').fill('halb@getippt')
+    const prompt = page.getByText('Neue Version verfügbar')
+    await expect(prompt).toBeHidden()
+
+    version = '\n// new'
+    // The app returns to the foreground.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(prompt).toBeVisible()
+    await expect(page.getByLabel('E-Mail')).toHaveValue('halb@getippt')
+
+    await page.getByRole('button', { name: 'Neu laden' }).click()
+    await expect(page.getByLabel('E-Mail')).toHaveValue('')
+    await expect(prompt).toBeHidden()
+  } finally {
+    proxy.closeAllConnections()
+    proxy.close()
+  }
 })

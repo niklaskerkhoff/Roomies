@@ -32,18 +32,38 @@ it('shows the number of own due tasks on the app icon', async () => {
   expect(clearAppBadge).toHaveBeenCalled()
 })
 
+function newVersion() {
+  const serviceWorker = new EventTarget()
+  Object.defineProperty(navigator, 'serviceWorker', { value: serviceWorker, configurable: true })
+  const activate = vi.fn(() => Promise.resolve())
+  const reload = vi.fn()
+  watchUpdates((options) => {
+    queueMicrotask(() => act(() => options.onNeedRefresh!()))
+    return activate
+  }, reload)
+  return { activate, reload, takeOver: () => act(() => void serviceWorker.dispatchEvent(new Event('controllerchange'))) }
+}
+
 it('reloads for a new version only when asked to', async () => {
   renderApp(<UpdatePrompt />)
   expect(screen.queryByRole('status')).toBeNull()
-  const apply = vi.fn(() => Promise.resolve())
-  let found = () => {}
-  watchUpdates((options) => {
-    found = options.onNeedRefresh!
-    return apply
-  })
-  act(() => found())
-  expect(screen.getByText('Neue Version verfügbar')).toBeTruthy()
-  expect(apply).not.toHaveBeenCalled()
+  const { activate, reload, takeOver } = newVersion()
+  expect(await screen.findByText('Neue Version verfügbar')).toBeTruthy()
+  expect(activate).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }))
-  expect(apply).toHaveBeenCalledExactlyOnceWith(true)
+  expect(activate).toHaveBeenCalledOnce()
+  expect(reload).not.toHaveBeenCalled()
+  takeOver()
+  expect(reload).toHaveBeenCalledOnce()
+})
+
+it('keeps a tab as it is when the new version was accepted in another one', async () => {
+  renderApp(<UpdatePrompt />)
+  const { activate, reload, takeOver } = newVersion()
+  await screen.findByText('Neue Version verfügbar')
+  takeOver()
+  expect(reload).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }))
+  expect(reload).toHaveBeenCalledOnce()
+  expect(activate).not.toHaveBeenCalled()
 })
