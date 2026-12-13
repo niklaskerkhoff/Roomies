@@ -1,7 +1,7 @@
 import { useCreateHousehold, useLogout } from '@roomies/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, ErrorNote, Field, Input, Page, Panel } from '../ui'
+import { Button, ButtonLink, ErrorNote, Field, Input, Page, Panel } from '../ui'
 
 /** Shown to users without a household. */
 export function WelcomePage() {
@@ -21,6 +21,7 @@ export function WelcomePage() {
         </form>
       </Panel>
       <Panel title={t('welcome.join')}><p>{t('welcome.joinHint')}</p></Panel>
+      <ButtonLink to="/account">{t('account.title')}</ButtonLink>
       <Button variant="quiet" onClick={() => logout.mutate()}>{t('auth.logout')}</Button>
     </Page>
   )

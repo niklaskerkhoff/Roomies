@@ -10,7 +10,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
+	"roomies/internal/audit"
 	"roomies/internal/http/api"
+	"roomies/internal/ratelimit"
 	"roomies/internal/realtime"
 	"roomies/internal/schedule"
 	"roomies/internal/store"
@@ -121,16 +123,11 @@ func (s *Server) members(ctx context.Context, a access) ([]api.Member, error) {
 		m := r.Membership
 		members[i] = api.Member{
 			Id: m.ID, UserId: m.UserID, DisplayName: r.DisplayName, Role: api.Role(m.Role),
-			JoinedAt: date(m.JoinedAt), LeftAt: null(datePtr(m.LeftAt)), Active: activeOn(m, a.today), Character: character,
+			JoinedAt: date(m.JoinedAt), LeftAt: null(datePtr(m.LeftAt)), Active: store.ActiveOn(m, a.today), Character: character,
 			Absence: null(currentAbsence(absences, m.ID, a.today)),
 		}
 	}
 	return members, nil
-}
-
-// activeOn reports whether the membership covers the day: joined_at <= d < left_at.
-func activeOn(m db.Membership, d schedule.Day) bool {
-	return schedule.FromTime(m.JoinedAt) <= d && (m.LeftAt == nil || d < schedule.FromTime(*m.LeftAt))
 }
 
 // UpdateMember implements PATCH /households/{hid}/members/{mid}.
@@ -176,7 +173,7 @@ func (s *Server) UpdateMember(ctx context.Context, req api.UpdateMemberRequestOb
 		if admins == 0 {
 			return newProblem(http.StatusConflict, "last_admin")
 		}
-		return nil
+		return s.auditMember(ctx, q, a, m, role, leftAt)
 	})
 	if err != nil {
 		return nil, err
@@ -192,6 +189,21 @@ func (s *Server) UpdateMember(ctx context.Context, req api.UpdateMemberRequestOb
 		}
 	}
 	return nil, errNotFound
+}
+
+// auditMember records what an admin changed about a membership.
+func (s *Server) auditMember(ctx context.Context, q *db.Queries, a access, m db.Membership, role api.Role, leftAt *time.Time) error {
+	if string(role) != m.Role {
+		details := map[string]any{"household": m.HouseholdID, "membership": m.ID, "from": m.Role, "to": role}
+		if err := s.audit(ctx, q, audit.RoleChanged, a.user.ID, details); err != nil {
+			return err
+		}
+	}
+	if day := func(t *time.Time) string { return or(t, time.Time{}).Format(time.DateOnly) }; day(leftAt) != day(m.LeftAt) {
+		details := map[string]any{"household": m.HouseholdID, "membership": m.ID, "leftAt": datePtr(leftAt)}
+		return s.audit(ctx, q, audit.MoveOutChanged, a.user.ID, details)
+	}
+	return nil
 }
 
 // CreateInvite implements POST /households/{hid}/invites.
@@ -224,6 +236,9 @@ var errInviteInvalid = newProblem(http.StatusNotFound, "invite_invalid")
 
 // GetInvite implements GET /invites/{token}.
 func (s *Server) GetInvite(ctx context.Context, req api.GetInviteRequestObject) (api.GetInviteResponseObject, error) {
+	if err := s.limitIP(ctx, ratelimit.InviteLookups); err != nil {
+		return nil, err
+	}
 	row, err := s.store.GetValidInvite(ctx, db.GetValidInviteParams{TokenHash: s.tokens.Hash(req.Token), Now: s.now()})
 	if store.IsNotFound(err) {
 		return nil, errInviteInvalid
@@ -237,6 +252,9 @@ func (s *Server) GetInvite(ctx context.Context, req api.GetInviteRequestObject) 
 func (s *Server) AcceptInvite(ctx context.Context, req api.AcceptInviteRequestObject) (api.AcceptInviteResponseObject, error) {
 	sess, err := currentSession(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.limitIP(ctx, ratelimit.InviteAccepts); err != nil {
 		return nil, err
 	}
 	var hid uuid.UUID

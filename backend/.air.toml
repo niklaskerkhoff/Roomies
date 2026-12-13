@@ -9,6 +9,3 @@ exclude_regex = ["_test\\.go$"]
 delay = 300
 send_interrupt = true
 kill_delay = "2s"
-# bind mounts on macOS/Windows do not always deliver inotify events
-poll = true
-poll_interval = 800

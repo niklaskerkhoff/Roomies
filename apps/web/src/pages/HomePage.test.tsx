@@ -50,3 +50,15 @@ it('completes with one tap and offers undo', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }))
   await waitFor(() => expect(requests.map((r) => r.route)).toContain('POST /households/h1/completions/c1/undo'))
 })
+
+it('confirms and offers undo even if the card is gone before the answer arrives', async () => {
+  let answer = (_completion: unknown) => {}
+  const pending = new Promise((resolve) => { answer = resolve })
+  const { requests } = renderApp(<App />, { routes: { ...routes, 'POST /households/h1/tasks/t1/complete': pending } })
+  await userEvent.click(await screen.findByRole('button', { name: 'Erledigt: Bad putzen' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Mehr' }))
+  expect(screen.queryByRole('button', { name: 'Erledigt: Bad putzen' })).toBeNull()
+  answer(routes['POST /households/h1/tasks/t1/complete'])
+  await userEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }))
+  await waitFor(() => expect(requests.map((r) => r.route)).toContain('POST /households/h1/completions/c1/undo'))
+})

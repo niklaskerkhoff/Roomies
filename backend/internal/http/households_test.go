@@ -113,3 +113,28 @@ func TestCharacter(t *testing.T) {
 	config["hair"] = obj{"style": 100, "color": "#7a4b2a"}
 	f.clients[0].fails("PUT", path, config, 400, "invalid_request")
 }
+
+func TestInvitesEndWithTheRightsOfTheAdmin(t *testing.T) {
+	for name, change := range map[string]obj{"moved out": {"leftAt": "2026-03-02"}, "demoted": {"role": "member"}} {
+		t.Run(name, func(t *testing.T) {
+			f := newFlat(t, "Anna", "Ben")
+			f.clients[0].do("PATCH", f.path+"/members/"+f.members[1].String(), obj{"role": "admin"}, 200, nil)
+			var inv api.Invite
+			f.clients[1].do("POST", f.path+"/invites", obj{}, 201, &inv)
+			f.anonymous().do("GET", "/invites/"+inv.Token, nil, 200, nil)
+
+			f.clients[0].do("PATCH", f.path+"/members/"+f.members[1].String(), change, 200, nil)
+			f.anonymous().fails("GET", "/invites/"+inv.Token, nil, 404, "invite_invalid")
+			f.register("Cem").fails("POST", "/invites/"+inv.Token+"/accept", nil, 404, "invite_invalid")
+		})
+	}
+}
+
+func TestInvalidCharacters(t *testing.T) {
+	e := newEnv(t)
+	anna := e.register("Anna")
+	for _, name := range []string{"An\x00na", "An\nna", "\x1b[31mAnna"} {
+		anna.fails("PATCH", "/me", obj{"displayName": name}, 400, "invalid_request")
+	}
+	e.anonymous().fails("POST", "/auth/login", obj{"email": "a\x00@example.com", "password": "x"}, 400, "invalid_request")
+}

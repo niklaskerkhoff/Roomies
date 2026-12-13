@@ -1,13 +1,17 @@
 /// <reference lib="webworker" />
 import { createI18n, notificationText, type NotificationMessage } from '@roomies/i18n'
 import type { SpriteManifest } from '@roomies/scene'
+import { showBadge } from './badge'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { NetworkFirst } from 'workbox-strategies'
 
 declare const self: ServiceWorkerGlobalScope & typeof globalThis
 
-void self.skipWaiting()
+// A new version takes over when the user agrees, see update.ts.
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') void self.skipWaiting()
+})
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
 /* ---- offline shell ---- */
@@ -37,9 +41,10 @@ self.addEventListener('push', (event) => {
   const message = event.data?.json() as NotificationMessage | undefined
   if (!message) return
   const { title, body } = notificationText(i18n, message)
-  event.waitUntil(self.registration.showNotification(title, {
+  const show = self.registration.showNotification(title, {
     body, tag: message.tag, icon: '/icons/icon-192.png', lang: i18n.language, data: { url: message.url },
-  }))
+  })
+  event.waitUntil(message.dueTasks === undefined ? show : Promise.all([show, showBadge(message.dueTasks)]))
 })
 
 self.addEventListener('notificationclick', (event) => {

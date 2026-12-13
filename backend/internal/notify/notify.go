@@ -35,6 +35,9 @@ type Notification struct {
 	URL string `json:"url"`
 	// Tag identifies the subject; a newer notification replaces one with the same tag.
 	Tag string `json:"tag"`
+	// DueTasks is the number on the app icon: the tasks of the user in this household that
+	// are due or overdue. Only set for notifications about them.
+	DueTasks int `json:"dueTasks,omitempty"`
 }
 
 // Notifier delivers notifications to the devices of a user.
@@ -164,7 +167,7 @@ func (s *Service) members(ctx context.Context, household db.Household, now time.
 	res := map[uuid.UUID]member{}
 	for _, r := range rows {
 		m := r.Membership
-		if schedule.FromTime(m.JoinedAt) <= today && (m.LeftAt == nil || today < schedule.FromTime(*m.LeftAt)) {
+		if store.ActiveOn(m, today) {
 			res[m.ID] = member{userID: m.UserID, name: r.DisplayName}
 		}
 	}

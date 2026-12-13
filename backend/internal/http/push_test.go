@@ -207,3 +207,17 @@ func TestNotificationPreferences(t *testing.T) {
 		t.Errorf("after a failed change = %+v", p)
 	}
 }
+
+func TestDueTaskCount(t *testing.T) {
+	f := newPushFlat(t, "Anna")
+	f.createTask("Putzen", nil)
+	f.createTask("Wischen", nil)
+	f.advanceDays(7)
+	f.createTask("Später", nil)
+	f.checkTasks()
+	f.notify.Wait()
+	got := f.inbox.sent[f.users[0]]
+	if len(got) != 2 || got[0].DueTasks != 2 || got[1].DueTasks != 2 {
+		t.Errorf("notifications = %+v, want 2 with 2 due tasks each", got)
+	}
+}

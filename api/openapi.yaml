@@ -56,6 +56,48 @@ paths:
           headers:
             Set-Cookie: { schema: { type: string } }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/password-reset/request:
+    post:
+      operationId: requestPasswordReset
+      tags: [auth]
+      summary: Ask for a reset link
+      description: |
+        Always answers 202, whether the address is known or not. What happens depends on
+        `passwordReset` of `/api/v1/config`: with `admin` nothing is sent, the operator of the
+        instance creates the link.
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PasswordResetRequest' } } } }
+      responses:
+        '202': { description: Accepted }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/auth/password-reset/{token}:
+    parameters: [{ $ref: '#/components/parameters/token' }]
+    get:
+      operationId: checkPasswordReset
+      tags: [auth]
+      summary: Check whether a reset link is still valid
+      security: []
+      responses:
+        '204': { description: Valid }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: resetPassword
+      tags: [auth]
+      summary: Set a new password with a reset link, ends all sessions and starts a new one
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PasswordReset' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/SessionStarted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/config:
+    get:
+      operationId: getConfig
+      tags: [auth]
+      summary: Settings of this instance that the login screens need
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicConfig' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/me:
     get:
       operationId: getMe
@@ -70,6 +112,76 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MePatch' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  # --- account ------------------------------------------------------------------
+  /api/v1/me/password:
+    post:
+      operationId: changePassword
+      tags: [account]
+      summary: Change the password, ends all other sessions and renews the token of this one
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PasswordChange' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/SessionStarted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/me/email:
+    post:
+      operationId: changeEmail
+      tags: [account]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EmailChange' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/me/delete:
+    post:
+      operationId: deleteAccount
+      tags: [account]
+      summary: Move out everywhere and anonymize the account
+      description: |
+        Households without any other member are deleted. Fails with `sole_admin` if another
+        household would be left without an admin.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AccountDelete' } } } }
+      responses:
+        '204':
+          description: Account deleted
+          headers:
+            Set-Cookie: { schema: { type: string } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/me/export:
+    get:
+      operationId: exportMyData
+      tags: [account]
+      summary: All personal data of the current user as a download
+      responses:
+        '200':
+          description: OK
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/MyData' } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/me/sessions:
+    get:
+      operationId: listSessions
+      tags: [account]
+      summary: Devices on which the current user is signed in, this one first
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Device' } } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: revokeOtherSessions
+      tags: [account]
+      summary: Sign out on all other devices
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/me/sessions/{sessionId}:
+    parameters: [{ $ref: '#/components/parameters/sessionId' }]
+    delete:
+      operationId: revokeSession
+      tags: [account]
+      summary: Sign out on one device
+      responses:
+        '204': { description: Done }
         default: { $ref: '#/components/responses/Problem' }
 
   # --- households ---------------------------------------------------------------
@@ -478,7 +590,8 @@ components:
   parameters:
     hid: { name: hid, in: path, required: true, description: Household id, schema: { type: string, format: uuid } }
     mid: { name: mid, in: path, required: true, description: Membership id, schema: { type: string, format: uuid } }
-    token: { name: token, in: path, required: true, description: Invite token, schema: { type: string } }
+    sessionId: { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    token: { name: token, in: path, required: true, description: Secret token of an invite or reset link, schema: { type: string } }
     aid: { name: aid, in: path, required: true, description: Absence id, schema: { type: string, format: uuid } }
     rid: { name: rid, in: path, required: true, description: Room id, schema: { type: string, format: uuid } }
     tid: { name: tid, in: path, required: true, description: Task id, schema: { type: string, format: uuid } }
@@ -527,6 +640,7 @@ components:
         email: { type: string, maxLength: 254 }
         password: { type: string, minLength: 10, maxLength: 200 }
         displayName: { type: string, minLength: 1, maxLength: 40 }
+        inviteToken: { type: string, description: 'Token of an invite link, required if `registrationMode` is `invite`' }
         transport: { $ref: '#/components/schemas/Transport' }
     LoginRequest:
       type: object
@@ -534,6 +648,29 @@ components:
       properties:
         email: { type: string }
         password: { type: string }
+        transport: { $ref: '#/components/schemas/Transport' }
+    PublicConfig:
+      type: object
+      required: [registrationMode, passwordReset]
+      properties:
+        registrationMode:
+          type: string
+          enum: [open, invite]
+          description: '`invite`: new accounts need an invite link. Reported as `open` while there is no user yet.'
+        passwordReset:
+          type: string
+          enum: [admin, email]
+          description: Who delivers the link for a forgotten password
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string }
+    PasswordReset:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 10, maxLength: 200 }
         transport: { $ref: '#/components/schemas/Transport' }
     User:
       type: object
@@ -560,6 +697,100 @@ components:
       required: [displayName]
       properties:
         displayName: { type: string, minLength: 1, maxLength: 40 }
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { type: string, minLength: 10, maxLength: 200 }
+    EmailChange:
+      type: object
+      required: [currentPassword, email]
+      properties:
+        currentPassword: { type: string }
+        email: { type: string, maxLength: 254 }
+    AccountDelete:
+      type: object
+      required: [currentPassword]
+      properties:
+        currentPassword: { type: string }
+    Device:
+      type: object
+      required: [id, browser, platform, createdAt, lastUsedAt, current]
+      properties:
+        id: { type: string, format: uuid }
+        browser: { type: string, description: 'Such as `Safari`, empty if unknown' }
+        platform: { type: string, description: 'Such as `iPhone`, empty if unknown' }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time, description: Accurate to 5 minutes }
+        current: { type: boolean, description: This request belongs to the session }
+    MyData:
+      type: object
+      required: [exportedAt, user, memberships]
+      properties:
+        exportedAt: { type: string, format: date-time }
+        user:
+          $ref: '#/components/schemas/ProfileData'
+        memberships: { type: array, items: { $ref: '#/components/schemas/MembershipData' } }
+    ProfileData:
+      type: object
+      required: [email, displayName, createdAt]
+      properties:
+        email: { type: string }
+        displayName: { type: string }
+        createdAt: { type: string, format: date-time }
+    MembershipData:
+      type: object
+      required: [household, role, joinedAt, leftAt, character, completions, absences, points, vouchers, shoppingItems]
+      properties:
+        household: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        joinedAt: { type: string, format: date }
+        leftAt: { type: [string, 'null'], format: date }
+        character: { oneOf: [{ $ref: '#/components/schemas/CharacterConfig' }, { type: 'null' }] }
+        completions: { type: array, items: { $ref: '#/components/schemas/CompletionData' } }
+        absences: { type: array, items: { $ref: '#/components/schemas/AbsenceData' } }
+        points: { type: array, items: { $ref: '#/components/schemas/PointsData' } }
+        vouchers: { type: array, items: { $ref: '#/components/schemas/VoucherData' } }
+        shoppingItems: { type: array, items: { $ref: '#/components/schemas/ShoppingItemData' } }
+    CompletionData:
+      type: object
+      required: [task, completedAt, pointsAwarded, undone]
+      properties:
+        task: { type: string }
+        completedAt: { type: string, format: date-time }
+        pointsAwarded: { type: integer }
+        undone: { type: boolean }
+    AbsenceData:
+      type: object
+      required: [startDate, endDate, note]
+      properties:
+        startDate: { type: string, format: date }
+        endDate: { type: [string, 'null'], format: date }
+        note: { type: string }
+    PointsData:
+      type: object
+      required: [delta, reason, title, createdAt]
+      properties:
+        delta: { type: integer }
+        reason: { type: string }
+        title: { type: string }
+        createdAt: { type: string, format: date-time }
+    VoucherData:
+      type: object
+      required: [title, cost, status, purchasedAt]
+      properties:
+        title: { type: string }
+        cost: { type: integer }
+        status: { type: string }
+        purchasedAt: { type: string, format: date-time }
+    ShoppingItemData:
+      type: object
+      required: [name, quantity, addedAt]
+      properties:
+        name: { type: string }
+        quantity: { type: [string, 'null'] }
+        addedAt: { type: string, format: date-time }
     MyHousehold:
       type: object
       required: [id, name, membershipId, role, hasCharacter]

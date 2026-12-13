@@ -1,5 +1,9 @@
-# Production-like stack: one app container plus Postgres.
+# Production stack: the app, Postgres and a daily backup. See "Deployment" in the README.
 name: roomies
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
 
 services:
   app:
@@ -8,6 +12,10 @@ services:
       context: .
       dockerfile: docker/Dockerfile
     restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
@@ -17,8 +25,11 @@ services:
       APP_ENV: production
       LISTEN_ADDR: ":8080"
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
-      DATABASE_URL: ${DATABASE_URL:-postgres://roomies:roomies@db:5432/roomies?sslmode=disable}
+      DATABASE_URL: postgres://roomies:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/roomies?sslmode=disable
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-open}
+      PASSWORD_RESET_DELIVERY: ${PASSWORD_RESET_DELIVERY:-admin}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
@@ -27,12 +38,14 @@ services:
       # /dev/null is not a directory, so the server falls back to the built-in sprites.
       - ${ASSET_DIR:-/dev/null}:/assets-external:ro
 
+  # Not reachable from outside: no published port.
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: roomies
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roomies}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: roomies
     volumes:
       - db-data:/var/lib/postgresql/data
@@ -41,6 +54,40 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # One compressed dump at the start and then every 24 hours, kept for 14 days. Old ones are
+  # only deleted after a successful dump.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: roomies
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGDATABASE: roomies
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        trap 'exit 0' TERM INT
+        umask 077
+        while true; do
+          file=/backups/roomies-$$(date -u +%Y%m%d-%H%M%S).dump
+          if pg_dump --format=custom --file="$$file.part" && mv "$$file.part" "$$file"; then
+            echo "saved $$file"
+            find /backups -name 'roomies-*.dump*' -mtime +13 -delete
+            pause=86400
+          else
+            echo "the backup failed, trying again in 10 minutes" >&2
+            pause=600
+          fi
+          sleep $$pause & wait $$!
+        done
 
 volumes:
   db-data:

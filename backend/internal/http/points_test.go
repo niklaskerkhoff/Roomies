@@ -173,7 +173,12 @@ func TestVouchers(t *testing.T) {
 	if n := count(); n != 2 { // the cancelled one is not listed
 		t.Errorf("%d vouchers listed", n)
 	}
-	f.advanceDays(31)
+	for range 2 { // in two steps, because unused sessions end after 30 days
+		f.advanceDays(16)
+		for _, c := range f.clients {
+			c.do("GET", "/me", nil, 200, nil)
+		}
+	}
 	if n := count(); n != 0 {
 		t.Errorf("%d old vouchers listed", n)
 	}

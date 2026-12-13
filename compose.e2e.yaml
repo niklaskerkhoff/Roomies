@@ -3,14 +3,16 @@ name: roomies-e2e
 
 services:
   app:
-    build: { context: ., dockerfile: docker/Dockerfile }
+    image: roomies:latest # built by `make build`
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &app
       APP_BASE_URL: http://localhost:8080
       DATABASE_URL: postgres://roomies:roomies@db:5432/roomies?sslmode=disable
-      SESSION_SECRET: e2e-only-secret
+      SESSION_SECRET: e2e-only-secret-that-is-long-enough
+      # Every test gets an address of its own, otherwise they run into the rate limits.
+      TRUSTED_PROXIES: 127.0.0.0/8,::1
 
   db:
     image: postgres:17-alpine
@@ -34,6 +36,7 @@ services:
         condition: service_healthy
     working_dir: /app
     environment:
+      <<: *app # for the admin commands
       CI: "true"
     volumes:
       - .:/app

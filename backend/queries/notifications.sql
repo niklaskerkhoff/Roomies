@@ -1,8 +1,9 @@
 -- name: UpsertPushSubscription :exec
 -- A device belongs to the user who signed in on it last.
-INSERT INTO push_subscriptions (id, user_id, kind, endpoint, payload)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, kind = excluded.kind, payload = excluded.payload;
+INSERT INTO push_subscriptions (id, user_id, session_id, kind, endpoint, payload)
+VALUES ($1, $2, sqlc.arg(session_id)::uuid, $3, $4, $5)
+ON CONFLICT (endpoint) DO UPDATE
+SET user_id = excluded.user_id, session_id = excluded.session_id, kind = excluded.kind, payload = excluded.payload;
 
 -- name: DeletePushSubscription :exec
 DELETE FROM push_subscriptions WHERE endpoint = $1 AND user_id = $2;

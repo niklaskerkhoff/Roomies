@@ -28,7 +28,7 @@ type Snapshot struct {
 // State is a task with everything derived from its history.
 type State struct {
 	db.Task
-	Participants []uuid.UUID
+	Participants []uuid.UUID     // current ones, empty means all
 	Completions  []db.Completion // valid ones, oldest first
 	Due          *schedule.Day   // nil for one-off and inactive tasks
 	Overdue      bool
@@ -70,9 +70,9 @@ func Load(ctx context.Context, q *db.Queries, household db.Household, now time.T
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
-	participants, err := q.ListTaskParticipants(ctx, household.ID)
+	settings, err := q.ListTaskSettings(ctx, household.ID)
 	if err != nil {
-		return nil, fmt.Errorf("list participants: %w", err)
+		return nil, fmt.Errorf("list settings: %w", err)
 	}
 	completions, err := q.ListValidCompletions(ctx, household.ID)
 	if err != nil {
@@ -91,16 +91,16 @@ func Load(ctx context.Context, q *db.Queries, household db.Household, now time.T
 		})
 	}
 
-	participantsOf := map[uuid.UUID][]uuid.UUID{}
-	for _, p := range participants {
-		participantsOf[p.TaskID] = append(participantsOf[p.TaskID], p.MembershipID)
+	settingsOf := map[uuid.UUID][]db.TaskSetting{}
+	for _, s := range settings {
+		settingsOf[s.TaskID] = append(settingsOf[s.TaskID], s)
 	}
 	completionsOf := map[uuid.UUID][]db.Completion{}
 	for _, c := range completions {
 		completionsOf[c.TaskID] = append(completionsOf[c.TaskID], c)
 	}
 	for _, t := range rows {
-		snap.Tasks = append(snap.Tasks, snap.state(t, participantsOf[t.ID], completionsOf[t.ID]))
+		snap.Tasks = append(snap.Tasks, snap.state(t, settingsOf[t.ID], completionsOf[t.ID]))
 	}
 	return snap, nil
 }
@@ -115,14 +115,19 @@ func (s *Snapshot) Task(id uuid.UUID) (State, bool) {
 	return State{}, false
 }
 
-func (s *Snapshot) state(t db.Task, participants []uuid.UUID, completions []db.Completion) State {
-	state := State{Task: t, Participants: participants, Completions: completions}
+// state derives the state of a task. Every task has at least one version of its settings.
+func (s *Snapshot) state(t db.Task, settings []db.TaskSetting, completions []db.Completion) State {
+	state := State{Task: t, Participants: settings[len(settings)-1].ParticipantIds, Completions: completions}
 	if !state.Recurring() {
 		return state
 	}
-	task := fairness.Task{IntervalDays: int(*t.IntervalDays), CreatedDay: schedule.DayOf(t.CreatedAt, s.Loc)}
-	for _, id := range participants {
-		task.Participants = append(task.Participants, id.String())
+	task := fairness.Task{CreatedDay: schedule.DayOf(t.CreatedAt, s.Loc)}
+	for _, v := range settings {
+		version := fairness.Settings{ValidFrom: schedule.FromTime(v.ValidFrom), IntervalDays: int(*v.IntervalDays)}
+		for _, id := range v.ParticipantIds {
+			version.Participants = append(version.Participants, id.String())
+		}
+		task.Settings = append(task.Settings, version)
 	}
 	for _, c := range completions {
 		task.Completions = append(task.Completions, fairness.Completion{
@@ -146,10 +151,22 @@ func (s *Snapshot) state(t db.Task, participants []uuid.UUID, completions []db.C
 	if n := len(task.Completions); n > 0 {
 		lastDone = &task.Completions[n-1].Day
 	}
-	due := schedule.Due(task.CreatedDay, lastDone, task.IntervalDays)
+	due := schedule.Due(task.CreatedDay, lastDone, int(*t.IntervalDays))
 	state.Due = &due
 	state.Overdue = schedule.Overdue(due, s.Today)
 	return state
+}
+
+// SaveSettings stores the settings of a task that influence fairness. They apply from the
+// given day on and replace an earlier change of the same day.
+func SaveSettings(ctx context.Context, q *db.Queries, taskID uuid.UUID, from schedule.Day, intervalDays *int32, participants []uuid.UUID) error {
+	// Later versions can exist if the timezone of the household was changed.
+	if err := q.DeleteTaskSettingsFrom(ctx, db.DeleteTaskSettingsFromParams{TaskID: taskID, Day: from.Time()}); err != nil {
+		return err
+	}
+	return q.CreateTaskSettings(ctx, db.CreateTaskSettingsParams{
+		TaskID: taskID, ValidFrom: from.Time(), IntervalDays: intervalDays, ParticipantIds: append([]uuid.UUID{}, participants...),
+	})
 }
 
 func dayPtr(t *time.Time) *schedule.Day {

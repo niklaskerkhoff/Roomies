@@ -3,21 +3,35 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"roomies/internal/http/api"
 	"roomies/internal/schedule"
 	"roomies/internal/store"
 	"roomies/internal/store/db"
 )
 
-const sessionCookie = "roomies_session"
+const (
+	sessionCookie = "roomies_session"
+	// Browsers accept this prefix only together with Secure, Path=/ and no Domain, so that
+	// neither subdomains nor plain http can overwrite the cookie.
+	secureCookiePrefix = "__Host-"
+
+	sessionLifetime = 90 * 24 * time.Hour
+	// SessionIdleTimeout is the time after which an unused session ends.
+	SessionIdleTimeout = 30 * 24 * time.Hour
+	// The time of the last use is not written on every request.
+	sessionTouchInterval = 5 * time.Minute
+)
 
 type session struct {
 	id   uuid.UUID
+	kind api.Transport
 	user db.User
 }
 
@@ -37,10 +51,12 @@ func isPublic(r *http.Request) bool {
 	switch {
 	case !strings.HasPrefix(r.URL.Path, "/api/"):
 		return true
+	case strings.HasPrefix(r.URL.Path, "/api/v1/auth/password-reset/"):
+		return true
 	case r.Method == http.MethodPost:
 		return r.URL.Path == "/api/v1/auth/login" || r.URL.Path == "/api/v1/auth/register"
 	case r.Method == http.MethodGet:
-		return strings.HasPrefix(r.URL.Path, "/api/v1/invites/")
+		return r.URL.Path == "/api/v1/config" || strings.HasPrefix(r.URL.Path, "/api/v1/invites/")
 	}
 	return false
 }
@@ -55,22 +71,38 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		kind, token := "", ""
 		if t, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 			kind, token = "bearer", t
-		} else if c, err := r.Cookie(sessionCookie); err == nil {
+		} else if c, err := r.Cookie(s.cookieName()); err == nil {
 			kind, token = "cookie", c.Value
 		}
 		if token != "" {
+			now := s.now()
 			row, err := s.store.GetSession(r.Context(), db.GetSessionParams{
-				TokenHash: s.tokens.Hash(token), Kind: kind, Now: s.now(),
+				TokenHash: s.tokens.Hash(token), Kind: kind, Now: now, IdleSince: now.Add(-SessionIdleTimeout),
 			})
 			switch {
 			case err == nil:
-				ctx := context.WithValue(r.Context(), sessionKey{}, session{id: row.ID, user: row.User})
+				if now.Sub(row.Session.LastUsedAt) >= sessionTouchInterval {
+					if err := s.store.TouchSession(r.Context(), db.TouchSessionParams{
+						ID: row.Session.ID, UserAgent: client(r.Context()).userAgent, Now: now,
+					}); err != nil {
+						slog.WarnContext(r.Context(), "update last use of session", "err", err)
+					}
+				}
+				ctx := context.WithValue(r.Context(), sessionKey{}, session{id: row.Session.ID, kind: api.Transport(kind), user: row.User})
+				if err := s.limitRequest(ctx); err != nil {
+					handleError(w, r, err)
+					return
+				}
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			case !store.IsNotFound(err):
 				handleError(w, r, fmt.Errorf("load session: %w", err))
 				return
 			}
+		}
+		if err := s.limitRequest(r.Context()); err != nil {
+			handleError(w, r, err)
+			return
 		}
 		if !isPublic(r) {
 			writeProblem(w, errUnauthenticated)

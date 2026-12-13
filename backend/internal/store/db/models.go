@@ -5,6 +5,7 @@
 package db
 
 import (
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +18,15 @@ type Absence struct {
 	EndDate      *time.Time
 	Note         string
 	CreatedAt    time.Time
+}
+
+type AuditLog struct {
+	ID      uuid.UUID
+	At      time.Time
+	UserID  *uuid.UUID
+	Action  string
+	Ip      *netip.Addr
+	Details []byte
 }
 
 type Character struct {
@@ -76,6 +86,15 @@ type NotificationLog struct {
 	SentAt    time.Time
 }
 
+type PasswordResetToken struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	TokenHash []byte
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+}
+
 type PointsLedger struct {
 	ID           uuid.UUID
 	HouseholdID  uuid.UUID
@@ -93,6 +112,14 @@ type PushSubscription struct {
 	Endpoint  string
 	Payload   []byte
 	CreatedAt time.Time
+	SessionID *uuid.UUID
+}
+
+type RateLimit struct {
+	Key         string
+	Count       int32
+	ExpiresAt   time.Time
+	LockedUntil *time.Time
 }
 
 type Room struct {
@@ -105,12 +132,14 @@ type Room struct {
 }
 
 type Session struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash []byte
-	Kind      string
-	ExpiresAt time.Time
-	CreatedAt time.Time
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  []byte
+	Kind       string
+	ExpiresAt  time.Time
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	UserAgent  string
 }
 
 type ShopItem struct {
@@ -136,12 +165,13 @@ type ShoppingItem struct {
 }
 
 type Task struct {
-	ID                  uuid.UUID
-	HouseholdID         uuid.UUID
-	RoomID              *uuid.UUID
-	Title               string
-	Description         string
-	Kind                string
+	ID          uuid.UUID
+	HouseholdID uuid.UUID
+	RoomID      *uuid.UUID
+	Title       string
+	Description string
+	Kind        string
+	// Current value, see task_settings for the history
 	IntervalDays        *int32
 	EffortWeight        float64
 	Points              int32
@@ -151,17 +181,21 @@ type Task struct {
 	DeletedAt           *time.Time
 }
 
-type TaskParticipant struct {
-	TaskID       uuid.UUID
-	MembershipID uuid.UUID
+type TaskSetting struct {
+	TaskID         uuid.UUID
+	ValidFrom      time.Time
+	IntervalDays   *int32
+	ParticipantIds []uuid.UUID
 }
 
 type User struct {
-	ID           uuid.UUID
-	Email        string
-	PasswordHash string
-	DisplayName  string
-	CreatedAt    time.Time
+	ID              uuid.UUID
+	Email           string
+	PasswordHash    string
+	DisplayName     string
+	CreatedAt       time.Time
+	EmailVerifiedAt *time.Time
+	DeletedAt       *time.Time
 }
 
 type Voucher struct {

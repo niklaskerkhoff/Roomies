@@ -83,7 +83,7 @@ func (q *Queries) ListDisabledNotifications(ctx context.Context, userID uuid.UUI
 }
 
 const listPushSubscriptions = `-- name: ListPushSubscriptions :many
-SELECT id, user_id, kind, endpoint, payload, created_at FROM push_subscriptions WHERE user_id = $1 AND kind = $2 ORDER BY id
+SELECT id, user_id, kind, endpoint, payload, created_at, session_id FROM push_subscriptions WHERE user_id = $1 AND kind = $2 ORDER BY id
 `
 
 type ListPushSubscriptionsParams struct {
@@ -107,6 +107,7 @@ func (q *Queries) ListPushSubscriptions(ctx context.Context, arg ListPushSubscri
 			&i.Endpoint,
 			&i.Payload,
 			&i.CreatedAt,
+			&i.SessionID,
 		); err != nil {
 			return nil, err
 		}
@@ -144,17 +145,19 @@ func (q *Queries) LogNotification(ctx context.Context, arg LogNotificationParams
 }
 
 const upsertPushSubscription = `-- name: UpsertPushSubscription :exec
-INSERT INTO push_subscriptions (id, user_id, kind, endpoint, payload)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, kind = excluded.kind, payload = excluded.payload
+INSERT INTO push_subscriptions (id, user_id, session_id, kind, endpoint, payload)
+VALUES ($1, $2, $6::uuid, $3, $4, $5)
+ON CONFLICT (endpoint) DO UPDATE
+SET user_id = excluded.user_id, session_id = excluded.session_id, kind = excluded.kind, payload = excluded.payload
 `
 
 type UpsertPushSubscriptionParams struct {
-	ID       uuid.UUID
-	UserID   uuid.UUID
-	Kind     string
-	Endpoint string
-	Payload  []byte
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Kind      string
+	Endpoint  string
+	Payload   []byte
+	SessionID uuid.UUID
 }
 
 // A device belongs to the user who signed in on it last.
@@ -165,6 +168,7 @@ func (q *Queries) UpsertPushSubscription(ctx context.Context, arg UpsertPushSubs
 		arg.Kind,
 		arg.Endpoint,
 		arg.Payload,
+		arg.SessionID,
 	)
 	return err
 }

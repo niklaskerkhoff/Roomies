@@ -126,12 +126,11 @@ function Offer({ item, points, isAdmin }: { item: ShopItem; points: number; isAd
   const show = useToast((s) => s.show)
   const [editing, setEditing] = useState(false)
   if (editing) return <li><ItemForm item={item} onDone={() => setEditing(false)} /></li>
-  const purchase = () => buy.mutate(item.id, {
-    onSuccess: (voucher) => show(t('shop.bought', { title: item.title }), {
-      label: t('tasks.undo'),
-      run: () => action.mutate({ id: voucher.id, action: 'cancel' }, { onError: () => show(t('tasks.undoFailed')) }),
-    }),
-  })
+  // Promises instead of callbacks, which are dropped when the user leaves the page.
+  const purchase = () => void buy.mutateAsync(item.id).then((voucher) => show(t('shop.bought', { title: item.title }), {
+    label: t('tasks.undo'),
+    run: () => void action.mutateAsync({ id: voucher.id, action: 'cancel' }).catch(() => show(t('tasks.undoFailed'))),
+  }), () => undefined)
   return (
     <li>
       <div className="row">

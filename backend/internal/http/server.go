@@ -7,14 +7,21 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/google/uuid"
+
+	"roomies/internal/account"
+	"roomies/internal/audit"
 	"roomies/internal/auth"
 	"roomies/internal/config"
 	"roomies/internal/http/api"
 	"roomies/internal/notify"
+	"roomies/internal/ratelimit"
 	"roomies/internal/realtime"
 	"roomies/internal/store"
+	"roomies/internal/store/db"
 	"roomies/internal/web"
 )
 
@@ -27,8 +34,12 @@ type Server struct {
 	tokens auth.Tokens
 	hub    *realtime.Hub
 	notify *notify.Service
+	reset  account.ResetDelivery
 	now    func() time.Time
 	ping   time.Duration
+
+	limiter   *ratelimit.Limiter
+	warnProxy sync.Once
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
@@ -37,16 +48,18 @@ var _ api.StrictServerInterface = (*Server)(nil)
 type Deps struct {
 	Config config.Config
 	Store  *store.Store
-	Hub    *realtime.Hub    // optional, to shut it down from outside
-	Notify *notify.Service  // defaults to a service that sends nothing
-	Now    func() time.Time // defaults to time.Now
+	Hub    *realtime.Hub   // optional, to shut it down from outside
+	Notify *notify.Service // defaults to a service that sends nothing
+	// Reset delivers reset links, nil if the operator does that.
+	Reset account.ResetDelivery
+	Now   func() time.Time // defaults to time.Now
 	// PingInterval is how often WebSocket clients are checked, 30 seconds by default.
 	PingInterval time.Duration
 }
 
 // New creates the API server.
 func New(d Deps) *Server {
-	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, notify: d.Notify, now: d.Now, ping: d.PingInterval}
+	s := &Server{cfg: d.Config, store: d.Store, tokens: auth.NewTokens(d.Config.SessionSecret), hub: d.Hub, notify: d.Notify, reset: d.Reset, now: d.Now, ping: d.PingInterval}
 	if s.hub == nil {
 		s.hub = &realtime.Hub{}
 	}
@@ -59,6 +72,7 @@ func New(d Deps) *Server {
 	if s.now == nil {
 		s.now = time.Now
 	}
+	s.limiter = ratelimit.New(s.store, s.tokens, s.now)
 	return s
 }
 
@@ -73,7 +87,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/ws", s.serveWS)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeProblem(w, errNotFound) })
 	mux.Handle("/", web.Handler(s.cfg.AssetDir))
-	return recoverPanics(logRequests(mux, securityHeaders(limitBody(s.csrf(s.authenticate(mux))))))
+	return recoverPanics(logRequests(mux, s.securityHeaders(limitBody(s.withClient(s.csrf(s.authenticate(mux)))))))
 }
 
 // GetHealth implements GET /healthz.
@@ -82,7 +96,7 @@ func (s *Server) GetHealth(ctx context.Context, _ api.GetHealthRequestObject) (a
 	defer cancel()
 	if _, err := s.store.Ping(ctx); err != nil {
 		slog.WarnContext(ctx, "health check failed", "err", err)
-		return nil, newProblem(http.StatusServiceUnavailable, "database_unavailable")
+		return nil, newProblem(http.StatusServiceUnavailable, "unavailable")
 	}
 	return api.GetHealth200JSONResponse{Status: "ok"}, nil
 }
@@ -94,18 +108,9 @@ func limitBody(next http.Handler) http.Handler {
 	})
 }
 
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
-		// Invite links carry a secret in the path.
-		h.Set("Referrer-Policy", "no-referrer")
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			h.Set("Cache-Control", "no-store")
-		}
-		next.ServeHTTP(w, r)
-	})
+// audit records a security relevant event of the current request.
+func (s *Server) audit(ctx context.Context, q *db.Queries, action audit.Action, user uuid.UUID, details map[string]any) error {
+	return audit.Log(ctx, q, s.now(), audit.Entry{Action: action, UserID: user, IP: client(ctx).ip, Details: details})
 }
 
 type statusRecorder struct {

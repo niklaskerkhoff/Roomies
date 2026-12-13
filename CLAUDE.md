@@ -10,7 +10,9 @@ Pixel-art flat-share (WG) app: chores with fair rotation, shopping list, effort 
 - When a handover is finished (or you have to stop early), write `docs/reports/NNN-report.md`: what was built, deviations and why, known issues, exact commands to run and test.
 
 ## Environment
-- Keep the host clean: Postgres, Go, Node, code generation and tests all run in Docker, driven by `make`. Do not install toolchains or databases on the host.
+- Build, test and lint with the host's Go and Node (pnpm), driven by `make`. Databases (Postgres) always run in Docker; do not install databases or other toolchains on the host.
+- Docker disk space is limited and shared with other projects. Build the production image and run `make e2e` (Playwright stays in Docker) only once, at the end of a handover. Build images only for the host architecture; multi-arch builds happen only in GitHub Actions.
+- Check `docker system df` before large builds. Use a dedicated buildx builder for this project so its cache can be removed on its own. Afterwards remove this project's dangling images and build cache; never touch other projects' containers, images, volumes or cache.
 - Code, tests, comments and docs in English. UI text in German via i18n keys.
 
 ## Git
@@ -23,14 +25,17 @@ Pixel-art flat-share (WG) app: chores with fair rotation, shopping list, effort 
 - Never commit to or merge into `main`.
 
 ## Commands
-Keep this list up to date (`make help` prints all targets):
-- `make dev` (`ARGS=-d` to detach) / `make down`: dev stack with hot reload on http://localhost:5173
-- `make seed`: demo household in the running dev stack
+Keep this list up to date (`make help` prints all targets). They need Go, Node with pnpm (`corepack enable`) and Docker:
+- `make dev`: dev stack with hot reload on http://localhost:5173, Ctrl+C stops it; `make down` stops the database
+- `make seed`: demo household in the dev database
 - `make test`: Go and Vitest tests (`make test-go`, `make test-web`)
-- `make e2e`: Playwright smoke tests against the production image
 - `make lint` / `make fmt`: go vet, golangci-lint, ESLint, tsc / gofmt
+- `make audit`: govulncheck and pnpm audit
 - `make gen`: regenerate code after editing `api/openapi.yaml`, `backend/queries/` or migrations (`make check-gen` verifies)
 - `make migrate-new name=…`: new goose migration
 - `make sprites`: regenerate placeholder sprites and icons
+- `make screenshots`: regenerate the screenshots of the web manifest (needs `make dev` and `make seed`)
 - `make vapid`: new Web Push keys
-- `make build`: production image
+- `make build`: production image for this machine, built with the `roomies` buildx builder
+- `make e2e`: builds the image and runs the Playwright smoke tests against it
+- `make docker-clean`: removes the build cache and dangling images of this project

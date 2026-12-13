@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+	"time"
 
 	"roomies/internal/store"
 	"roomies/internal/store/db"
@@ -71,6 +72,12 @@ func TestWebPush(t *testing.T) {
 	guarded := push.client
 	push.client = service.Client()
 
+	session := store.NewID()
+	if err := st.CreateSession(ctx, db.CreateSessionParams{
+		ID: session, UserID: user.ID, TokenHash: []byte("x"), Kind: "cookie", ExpiresAt: time.Now().Add(time.Hour), Now: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	subscribe := func(path string) {
 		t.Helper()
 		sub := browserSubscription(t, service.URL+path)
@@ -79,7 +86,7 @@ func TestWebPush(t *testing.T) {
 		}
 		payload, _ := json.Marshal(sub)
 		if err := st.UpsertPushSubscription(ctx, db.UpsertPushSubscriptionParams{
-			ID: store.NewID(), UserID: user.ID, Kind: KindWebPush, Endpoint: sub.Endpoint, Payload: payload,
+			ID: store.NewID(), UserID: user.ID, SessionID: session, Kind: KindWebPush, Endpoint: sub.Endpoint, Payload: payload,
 		}); err != nil {
 			t.Fatal(err)
 		}

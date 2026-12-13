@@ -1,4 +1,6 @@
 version: "2"
+run:
+  build-tags: [dev]
 linters:
   default: standard
   enable: [bodyclose, errorlint, misspell, revive, rowserrcheck, unconvert]

@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -28,31 +29,44 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+const (
+	testPassword = "lampe-kaktus-7"
+	testSecret   = "test"
+)
+
 // env is an API server on a fresh database with a controllable clock.
 type env struct {
 	t      *testing.T
 	store  *store.Store
+	server *httpapi.Server
 	h      http.Handler
 	now    time.Time
 	inbox  *inbox
 	notify *notify.Service
+	ips    int
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvWith(t, func(*httpapi.Deps) {}) }
+
+// newEnvWith lets a test change the dependencies of the server.
+func newEnvWith(t *testing.T, change func(d *httpapi.Deps)) *env {
 	t.Helper()
 	t.Parallel()
 	base, _ := url.Parse("https://wg.example.com")
 	e := &env{t: t, store: testdb.New(t), now: time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC), inbox: &inbox{}}
 	e.notify = notify.NewService(e.store, e.inbox)
 	t.Cleanup(e.notify.Wait)
-	e.h = httpapi.New(httpapi.Deps{
-		Config: config.Config{BaseURL: base, SessionSecret: "test"},
+	deps := httpapi.Deps{
+		Config: config.Config{BaseURL: base, SessionSecret: testSecret},
 		Store:  e.store,
 		Notify: e.notify,
 		Now:    func() time.Time { return e.now },
 
 		PingInterval: 50 * time.Millisecond,
-	}).Handler()
+	}
+	change(&deps)
+	e.server = httpapi.New(deps)
+	e.h = e.server.Handler()
 	return e
 }
 
@@ -66,21 +80,28 @@ func (e *env) advanceDays(n int) { e.now = e.now.AddDate(0, 0, n) }
 type client struct {
 	e     *env
 	token string
+	ip    string
 }
 
-func (e *env) anonymous() client { return client{e: e} }
+// anonymous returns a client with an address of its own, so that tests do not run into limits.
+func (e *env) anonymous() client {
+	e.ips++
+	return client{e: e, ip: fmt.Sprintf("198.18.%d.%d", e.ips/256, e.ips%256)}
+}
 
 func (e *env) register(name string) client {
 	e.t.Helper()
 	var s api.Session
-	e.anonymous().do("POST", "/auth/register", map[string]any{
-		"email": strings.ToLower(name) + "@example.com", "password": "password123", "displayName": name, "transport": "bearer",
+	c := e.anonymous()
+	c.do("POST", "/auth/register", map[string]any{
+		"email": strings.ToLower(name) + "@example.com", "password": testPassword, "displayName": name, "transport": "bearer",
 	}, 201, &s)
-	return client{e: e, token: s.Token.MustGet()}
+	c.token = s.Token.MustGet()
+	return c
 }
 
-// do sends a request to /api/v1 and decodes the response into out (may be nil).
-func (c client) do(method, path string, body any, wantStatus int, out any) {
+// send sends a request to /api/v1.
+func (c client) send(method, path string, body any) *httptest.ResponseRecorder {
 	c.e.t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
@@ -89,14 +110,23 @@ func (c client) do(method, path string, body any, wantStatus int, out any) {
 		}
 	}
 	req := httptest.NewRequest(method, "https://wg.example.com/api/v1"+path, &buf)
+	req.RemoteAddr = c.ip + ":1234"
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) Version/18.5 Mobile/15E148 Safari/604.1")
 	rec := httptest.NewRecorder()
 	c.e.h.ServeHTTP(rec, req)
+	return rec
+}
+
+// do sends a request, expects a status and decodes the response into out (may be nil).
+func (c client) do(method, path string, body any, wantStatus int, out any) {
+	c.e.t.Helper()
+	rec := c.send(method, path, body)
 	if rec.Code != wantStatus {
 		c.e.t.Fatalf("%s %s = %d, want %d: %s", method, path, rec.Code, wantStatus, rec.Body)
 	}
@@ -152,5 +182,15 @@ func (f *flat) join(name string) client {
 	c.do("POST", "/invites/"+inv.Token+"/accept", nil, 201, &h)
 	f.clients = append(f.clients, c)
 	f.members = append(f.members, h.Members[len(h.Members)-1].Id)
+	return c
+}
+
+// login signs in on another device.
+func (e *env) login(email, password string) client {
+	e.t.Helper()
+	var s api.Session
+	c := e.anonymous()
+	c.do("POST", "/auth/login", obj{"email": email, "password": password, "transport": "bearer"}, 200, &s)
+	c.token = s.Token.MustGet()
 	return c
 }
