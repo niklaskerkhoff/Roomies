@@ -98,7 +98,7 @@ build: builder ## Build the production image for this machine's architecture
 
 # Secrets must never be baked into the image.
 check-image: build ## Fail if the image contains environment variables that are not expected
-	@unknown=$$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $(IMAGE) | cut -d= -f1 | grep -vxE 'PATH|SSL_CERT_FILE|'); \
+	@unknown=$$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $(IMAGE) | cut -d= -f1 | sed -E '/^(PATH|SSL_CERT_FILE)?$$/d'); \
 	test -z "$$unknown" || { echo "unexpected variables in the image:" $$unknown; exit 1; }
 
 # The tests run the admin commands with the binary from the image.
