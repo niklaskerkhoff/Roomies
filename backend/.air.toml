@@ -1,0 +1,11 @@
+root = "."
+tmp_dir = "tmp"
+[build]
+cmd = "go build -o ./tmp/server ./cmd/server"
+entrypoint = ["./tmp/server"]
+include_ext = ["go", "sql"]
+exclude_dir = ["tmp", "bin", "internal/web/dist"]
+exclude_regex = ["_test\\.go$"]
+delay = 300
+send_interrupt = true
+kill_delay = "2s"

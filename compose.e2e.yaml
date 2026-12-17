@@ -1,0 +1,43 @@
+# Playwright against the production image with an empty database: make e2e
+name: roomies-e2e
+
+services:
+  app:
+    image: roomies:latest # built by `make build`
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &app
+      APP_BASE_URL: http://localhost:8080
+      DATABASE_URL: postgres://roomies:roomies@db:5432/roomies?sslmode=disable
+      SESSION_SECRET: e2e-only-secret-that-is-long-enough
+      # Every test gets an address of its own, otherwise they run into the rate limits.
+      TRUSTED_PROXIES: 127.0.0.0/8,::1
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: roomies
+      POSTGRES_PASSWORD: roomies
+      POSTGRES_DB: roomies
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roomies -d roomies"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble # same version as in package.json
+    # Shares the network of the app: service workers need https or localhost.
+    network_mode: service:app
+    depends_on:
+      app:
+        condition: service_healthy
+    working_dir: /app
+    environment:
+      <<: *app # for the admin commands
+      CI: "true"
+    volumes:
+      - .:/app
+    command: node_modules/.bin/playwright test -c e2e
