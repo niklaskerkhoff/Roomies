@@ -12,11 +12,11 @@
   "dependencies": {
     "@roomies/api": "workspace:*",
     "@roomies/scene": "workspace:*",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.9",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "react": "^19.3.1"
   },
   "peerDependencies": {
